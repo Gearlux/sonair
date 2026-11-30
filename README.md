@@ -558,6 +558,28 @@ Recommended backbones for spectrogram classification:
 
 See `timm.list_models()` for the full catalogue.
 
+### A trained classifier as a model package
+
+`examples/package_timm.yaml` writes a trained `TimmModel` as a model package (matrainer's `PackageModel`) from the
+graph sonair ships, `sonair/graphs/timm_classifier.model.yaml`:
+
+```bash
+recordstream run examples/package_timm.yaml --checkpoint runs/<experiment>/<run>/checkpoints/best.ckpt
+```
+
+The package prepares a picture as the training example does and declares the points an analysis may read:
+
+| stage | entry | what it is |
+|-------|-------|------------|
+| `model_input` | `model_input` | the 224×224 normalized picture the network is handed (frame `model`) |
+| `latent` | `latent` | the pooled features the head reads: 1024 numbers for `efficientvit_b0` |
+| `model_output` | `logits` | the logits |
+| `output` | `predictions` | the class |
+
+`!class:matrainer.model_stages.ModelStage {path: runs/package/timm, to: latent}` gives every record its vector in the
+classifier's own space. The graph is written for `efficientvit_b0` with 10 classes; for another backbone set its
+`model_name`, `num_classes` and the tapped module (`classifier.global_pool` for a ResNet).
+
 `TimmModel` is tagged `@configurable(task="classification", role="model")` (the
 `LightningClassifier` carries `role="trainer"` — its per-task `run()` entry points
 declare `trainer`/`evaluator`/`predictor` roles — and `torch.nn.CrossEntropyLoss`

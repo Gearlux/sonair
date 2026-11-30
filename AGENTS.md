@@ -152,6 +152,11 @@ first ask which package owns its vocabulary.
 
 ## Models
 
+- `sonair/graphs/*.model.yaml` are the flow graphs a model package is written from (shipped as package data); the
+  stages are declared by the config that writes the package (`examples/package_timm.yaml`), never in the graph. The
+  graph prepares the picture with recordstream's ops into its own entry (`model_input`) and must give the same
+  pixels as the training example's `preprocess`; the resize writes the `model` frame (`ResizeDetection(frame=)`)
+  (`tests/test_staged_package.py::test_the_picture_is_prepared_as_the_training_example_prepares_it`).
 - A wrapper subclasses its engine's model base. Never write
   `getattr(self.model, "model", self.model)`. §7.
 - `TimmModel`:

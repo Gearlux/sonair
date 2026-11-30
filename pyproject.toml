@@ -273,6 +273,8 @@ include = ["sonair*"]
 
 [tool.setuptools.package-data]
 sonair = ["py.typed"]
+# The flow graphs a model package is written from (sonair/graphs/).
+"sonair.graphs" = ["*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

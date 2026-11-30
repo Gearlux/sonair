@@ -1,0 +1,41 @@
+# A timm classifier on ONE record: `image` (a picture as stored) in, `predictions` (its class, a Label) out.
+# Written as a model package by examples/package_timm.yaml, which also names its stages.
+#
+# The picture is prepared as the training example prepares it (examples/train_efficientvit_b0_mnist.yaml:
+# ConvertToImage at 224x224, Normalize with the ImageNet mean and std, ToTensor), into an entry of its own,
+# `model_input`, so the stored picture stays as it was. The resize is a step of its own, `resize`, which writes
+# the mapping from the stored picture into the 224x224 one the network sees (the `model` frame): an attribution
+# map over `model_input` can then be drawn over the stored picture.
+#
+# `raw` writes the classifier's logits (the `model_output` stage), and `taps` the pooled features its head reads
+# (the `latent` stage, one vector per record). The tapped module depends on the architecture: `head.global_pool` for
+# efficientvit, `global_pool` for a ResNet, both inside TimmModel's `classifier`.
+#
+# Set `flow.classify.op.model.model_name` and `num_classes` to the trained model's.
+flow:
+  copy:
+    op: !class:recordstream.ops.structure.CopyField {src: image, dst: model_input}
+  rgb:                                       # the picture as RGB uint8, not yet resized
+    op: !class:recordstream.ops.image.ConvertToImage {field: model_input, output: model_input, width: null, height: null}
+  resize:                                    # 224x224, the mapping written into the record's frames
+    op: !class:recordstream.ops.target.ResizeDetection {width: 224, height: 224, input_key: model_input, frame: model}
+  normalize:
+    op: !class:recordstream.ops.image.Normalize
+      mean: [0.485, 0.456, 0.406]
+      std: [0.229, 0.224, 0.225]
+      field: model_input
+  tensor:                                    # HWC -> CHW: what the classifier is handed
+    op: !class:recordstream.ops.torch.ToTensor {field: model_input}
+  classify:
+    op: !class:recordstream.ops.predict.ModelPredict
+      model: !class:sonair.timm_model.TimmModel
+        model_name: efficientvit_b0
+        num_classes: 10
+        pretrained: false                    # the package's weights are loaded into it
+        checkpoint_path: ""                  # the package fills this slot with its weights file
+      kind: classification
+      key: model_input
+      output: predictions
+      raw: logits
+      taps: {latent: classifier.head.global_pool}
+outputs: classify

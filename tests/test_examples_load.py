@@ -10,7 +10,7 @@ loads each ``examples/*.yaml``, resolves + flows the object bound under the
 top-level ``runnable:`` key (importing its ``!class:``/``!lazy:`` targets and
 constructing it — cheap, since every configurable is zero-arg / lazy per the
 workspace lazy-construction mandate, so no dataset download or training runs),
-and asserts it exposes a callable ``run()`` and a valid ``task``. A dangling
+and asserts it exposes a callable ``run()`` and, when it has one, a valid ``task``. A dangling
 class path raises ``confluid.UnknownClassError`` at flow time, failing the test.
 """
 
@@ -33,7 +33,7 @@ def test_examples_dir_is_not_empty() -> None:
 
 @pytest.mark.parametrize("config_path", EXAMPLE_CONFIGS, ids=lambda p: p.name)
 def test_example_config_loads_and_flows_to_a_runnable(config_path: Path) -> None:
-    """The config binds a ``runnable:`` whose ``!class:`` resolves + constructs, with a valid task."""
+    """The config binds a ``runnable:`` whose ``!class:`` resolves + constructs, with a valid task if it has one."""
     document = confluid.load(config_path.read_text())
     runnable = document["runnable"] if isinstance(document, dict) else getattr(document, "runnable", None)
     assert runnable is not None, f"{config_path.name}: no top-level 'runnable:' key"
@@ -42,5 +42,7 @@ def test_example_config_loads_and_flows_to_a_runnable(config_path: Path) -> None
         runnable = flow(runnable)  # imports the !class:/!lazy: target — dangling paths raise here
 
     assert callable(getattr(runnable, "run", None)), f"{config_path.name}: runnable has no run() method"
-    task = getattr(runnable, "task", None)
-    assert task in VALID_TASKS, f"{config_path.name}: invalid task {task!r} (expected one of {VALID_TASKS})"
+    # A trainer dispatches on its `task`; a runnable with none (the package writer) is not held to the vocabulary.
+    if hasattr(runnable, "task"):
+        task = getattr(runnable, "task", None)
+        assert task in VALID_TASKS, f"{config_path.name}: invalid task {task!r} (expected one of {VALID_TASKS})"

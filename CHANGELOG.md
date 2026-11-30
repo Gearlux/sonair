@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **A timm classifier as a model package with stages** — `sonair/graphs/timm_classifier.model.yaml` runs the
+  classifier on one record: the picture prepared as the training example prepares it (the same pixels), the
+  classifier, and its class; beside them the logits, the pooled features its head reads and the frame the network
+  saw the picture in. `examples/package_timm.yaml` writes it as a package declaring `model_input`, `latent`,
+  `model_output` and `output`, so an analysis reads every record in the classifier's own space
+  (`matrainer.model_stages.ModelStage`, `to: latent`).
+
 ## [0.1.0a2] — 2026-11-26
 
 ### Changed

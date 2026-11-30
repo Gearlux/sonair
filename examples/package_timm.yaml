@@ -1,0 +1,32 @@
+# Write a trained timm classifier as a model package WITH its stages:
+#
+#   recordstream run examples/package_timm.yaml --checkpoint runs/<experiment>/<run>/checkpoints/best.ckpt
+#
+# Run it from the sonair folder: `graph` is a path, read from where the run starts. The graph is written for the
+# training example's model (efficientvit_b0, 10 classes); for another, set its model_name, num_classes and the
+# tapped module in the graph.
+#
+# The package runs anywhere as one step (matrainer.model_package.ModelPackage), and an analysis reads it at a
+# named point (matrainer.model_stages.ModelStage):
+#
+#   - !class:matrainer.model_stages.ModelStage {path: runs/package/timm, to: latent}
+#
+# gives every record the pooled features the classifier's head reads (`latent`, one vector per record): the
+# space a dataset is mapped and compared in. `model_output` is the logits, each class's score differentiable with
+# respect to `model_input` (matrainer.model_stages.AnalysisModel.forward), so a prediction can be explained by a
+# map over the picture, and the record's frames take that map back to the stored picture.
+checkpoint: ""
+
+runnable: !class:matrainer.model_package.PackageModel
+  graph: sonair/graphs/timm_classifier.model.yaml
+  weights:
+    flow.classify.op.model.checkpoint_path: !ref:checkpoint
+  output_dir: ./runs/package/timm
+  description: A timm classifier with the stages an analysis reads.
+  # The graph's predict step (`classify`) says where model_input, model_output and output are, and that a
+  # classifier gives one answer per record. Written here is what the graph cannot say: what each stage is, the
+  # frame the network sees the picture in, and the features inside the network. A class has no frame.
+  stages:
+    model_input:  {type: Image, frame: model}
+    latent:       {step: classify, entry: latent, type: Embedding, per: record}
+    model_output: {type: Logits}

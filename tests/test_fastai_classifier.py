@@ -478,7 +478,7 @@ def test_a_wired_val_set_is_used_for_validation() -> None:
     assert len(dataloaders.valid.dataset) == 4
 
 
-def test_evaluate_scores_the_test_set() -> None:
+def test_the_test_task_scores_the_test_set() -> None:
     clf = FastaiClassifier(model=_Tiny(), test_set=_stream(_records(8)), task="test", batch_size=4)
     clf.run()
 

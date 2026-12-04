@@ -587,7 +587,7 @@ in the machinery base: `KerasRunnable` (compile / fit) and `TensorFlowRunnable` 
 
 - `tests/test_tensorflow_classifier.py::test_it_is_not_a_keras_classifier` pins the relationship.
 - The agreement on the classification half is pinned by **behaviour**, not structure
-  (`::test_the_duplicated_classification_half_agrees_with_the_keras_backend`): both classes are driven over the
+  (`::test_the_shared_classification_half_agrees_with_the_keras_backend`): both classes are driven over the
   same string-labelled records and must agree on `num_classes`, `multilabel`, the class names, the batch shape and
   the target dtype.
 - Importing `sonair.tensorflow_classifier` does not register `KerasClassifier` as a side effect; each module is

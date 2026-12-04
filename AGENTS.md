@@ -82,7 +82,7 @@ Each is a record of `docs/architecture.md`, by number.
   (`tests/test_torch_classifier.py::test_it_needs_no_training_framework`).
 - **`tensorflow` is a sibling of `KerasClassifier`, never a subclass (§9):** it imports keras/tf only through
   `sonair._tensorflow`, and both agree on the classification half (`tests/test_tensorflow_classifier.py`,
-  `::test_the_duplicated_classification_half_agrees_with_the_keras_backend`).
+  `::test_the_shared_classification_half_agrees_with_the_keras_backend`).
 - **`huggingface` has no loss set, no convnet and no `train_metrics`.** Its test fakes return a real
   `ImageClassifierOutput`, because `Trainer` subscripts the output.
 - **`fastai`, `jax` and `mlx` take losses, metrics and optimizers by NAME.** Never add a wrapper class to make them
@@ -153,9 +153,9 @@ Each is a record of `docs/architecture.md`, by number.
   (`tests/test_tracking_parity.py`).
 - **Every backend declares `metric_names` (§11):** default names are words every engine can produce (`accuracy`,
   `f1_macro`); never rename one a user wrote.
-- **Per-split metrics are combined only through `matrainer.metric_slots` (§12).** Who serves which split is
-  `tests/test_metric_slots.py::SERVED`, checked in both directions. Never re-run the model in eval mode for train
-  metrics.
+- **Per-split metrics are combined only through `matrainer.metric_slots`:** matrainer owns the merge. Who serves
+  which split is `tests/test_metric_slots.py::SERVED`, checked in both directions. Never re-run the model in eval
+  mode for train metrics (§12).
 - **`trained_model`, `computed_metrics` and `class_names` are read-only `@property @output`s that raise before a
   run;** `model` is `Mandatory` (`tests/test_classification_trainer.py`, `tests/test_classification_evaluator.py`).
 
@@ -235,6 +235,5 @@ Each is a record of `docs/architecture.md`, by number.
   `multi_label=True` in `test_auc_is_the_metric_that_carries_from_logits`. The conftest docstring says why.
 - **CI (`.github/workflows/ci.yml`) runs `mypy .` here with only this project's extras:** every extra-gated import
   is listed in `[[tool.mypy.overrides]]`. `--cov-branch` is required (`tests/test_coverage_config.py`).
-- **A new constructor param on any classifier makes navigaitor's examples stale:** run
-  `python -m navigaitor.scripts.regen_examples` in the same change, and revert files where only the date stamp
-  changed.
+- **A new constructor param on any classifier makes a consumer's generated examples stale:** regenerate them in
+  the same change, and revert files where only the date stamp changed.

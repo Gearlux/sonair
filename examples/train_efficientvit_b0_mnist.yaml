@@ -235,9 +235,10 @@ trackers:
 
 # The OTHER half of a run's wiring, and the one thing that is NOT engine-neutral: a callback
 # is its framework's own object, so this key belongs in a framework block rather than up here
-# (a `keras.callbacks.EarlyStopping` means nothing to a fastai `Learner`). Every backend
-# except `lightning` takes it — Lightning reaches the same thing through its `lightning:`
-# Trainer slot, which already accepts `callbacks:`. A file-writing callback gets its parent
+# (a `keras.callbacks.EarlyStopping` means nothing to a fastai `Learner`). keras, tensorflow,
+# fastai, huggingface, jax and mlx take it. `lightning` reaches the same thing through its
+# `lightning:` Trainer slot, which already accepts `callbacks:`; the bare `torch` loop takes
+# no callbacks. A file-writing callback gets its parent
 # directory created, because Keras and fastai both open the path without doing so and the
 # failure otherwise lands minutes into a fit.
 #

@@ -125,7 +125,7 @@ def test_the_boundary_module_sets_the_backend_before_importing_anything() -> Non
 
 @requires_tensorflow
 def test_it_is_not_a_keras_classifier() -> None:
-    """It was one until 2026-08-01, and the inheritance was retired deliberately.
+    """It was one once, and the inheritance was retired deliberately.
 
     Two reasons, both visible from here. It NARROWS a precondition —
     ``_require_tensorflow_backend`` raises where a ``KerasClassifier`` runs fine — so a picker
@@ -144,15 +144,14 @@ def test_it_is_not_a_keras_classifier() -> None:
 
 
 @requires_tensorflow
-def test_the_duplicated_classification_half_agrees_with_the_keras_backend(keras_module: Any) -> None:
-    """The cost of un-subclassing, held in check.
+def test_the_shared_classification_half_agrees_with_the_keras_backend(keras_module: Any) -> None:
+    """The two siblings share the classification half through ``ClassificationKerasHooks``.
 
-    Dropping the base class DUPLICATED the label pipeline and the batch shape between the two
-    modules, and an engine-neutral base is deliberately deferred until the detection projects
-    have been through the same treatment. Until then this is what stops the copies drifting:
-    both classes are driven over the SAME records and must agree on every classification-side
-    answer. It compares behaviour rather than source, because the two do legitimately differ in
-    their docstrings and error text.
+    The label pipeline (``_initialize_fit``) and the batch shape (``_to_arrays``) come from that one
+    mixin, while each class sits on its own machinery base. This drives both classes over the SAME
+    records and checks they agree on every classification-side answer, so an override in either
+    class, or a machinery base that reaches into the half, shows up here. It compares behaviour
+    rather than structure.
     """
     from recordstream import Stream
     from recordstream.items import Label
@@ -171,12 +170,12 @@ def test_the_duplicated_classification_half_agrees_with_the_keras_backend(keras_
         # A real `keras.Model` because both slots are `Mandatory[...]` and confluid validates the
         # kwargs; `_initialize_fit` never touches it.
         clf = cls(model=_dense_model(keras_module), train_set=Stream(source=list(records)), batch_size=3)
-        clf._initialize_fit()  # the half that is duplicated, run on identical input
+        clf._initialize_fit()  # the shared half, run on identical input
         batch = next(iter(clf._sequence(clf.train_set).batches()))
         x, y = clf._to_arrays(batch)
         answers.append((clf.num_classes, clf.multilabel, tuple(clf._class_names or ()), x.shape, y.dtype, tuple(y)))
 
-    assert answers[0] == answers[1], f"the copies have drifted: keras={answers[0]} tensorflow={answers[1]}"
+    assert answers[0] == answers[1], f"the two backends disagree: keras={answers[0]} tensorflow={answers[1]}"
 
 
 @requires_tensorflow
@@ -469,7 +468,7 @@ def test_the_output_signature_follows_the_real_batch() -> None:
 
 
 @requires_tensorflow
-def test_evaluate_scores_the_test_set(keras_module: Any) -> None:
+def test_the_test_task_scores_the_test_set(keras_module: Any) -> None:
     from recordstream import Stream
 
     from sonair.tensorflow_classifier import TensorFlowClassifier

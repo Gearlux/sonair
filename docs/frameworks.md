@@ -360,10 +360,6 @@ Three steps, and only the first is real work:
    `pyproject.toml`, and a `confluid.configurables` entry point for the new module.
 3. Add a `!scope:framework=<name>` block to a config.
 
-Until 2026-08-01 an unbuilt backend was *advertised*: a `TEMPLATES` dict mounted
-its verbs so `--help` showed the roadmap, and calling one raised an actionable
-error naming the file to create. That machinery went with the sub-apps, since a
-flag has nowhere to hang a stub — `--framework <name>` for a name that is not in
-`FRAMEWORKS` simply imports no registrations, and the config's own scope check
-reports what it does declare. `sonair frameworks` now lists exactly what is real,
-which is a smaller and more honest claim than a menu of half of them.
+An unbuilt backend is not advertised: `--framework <name>` for a name that is not
+in `FRAMEWORKS` simply imports no registrations, and the config's own scope check
+reports what it does declare. `sonair frameworks` lists exactly what is built.

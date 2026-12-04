@@ -1540,3 +1540,35 @@ or bring back a `logger:` slot. Pins:
 - `tests/test_tracking_parity.py::test_no_backend_keeps_a_logger_slot`
 - `tests/test_tracking_parity.py::test_a_list_valued_callbacks_key_reaches_the_slot`
 - `tests/test_classification_trainer.py::test_flowing_twice_does_not_rebuild_a_deferred_tracker`
+
+---
+
+## 17. The `tensorflow` extra is an ordinary extra: no protobuf pin (2026-07-30)
+
+**Context.** `pyproject.toml` once said that TensorFlow could not be installed beside the
+tracking stack: it "forces protobuf 3.20.3 -> 7.35.1 and breaks" wandb, mlflow and the
+OpenTelemetry packages. The claim came from one observation, `uv pip install tensorflow` into a
+long-lived venv. uv moves only what it must, so protobuf jumped while `wandb` 0.25.0 (`<7`),
+`grpcio-status` 1.80.0 (`<7`) and `opentelemetry-proto` 1.27.0 (`<5`) stayed where they were.
+That is drift of an old environment, not a conflict of the packages.
+
+**Decision.** `tensorflow` is declared like every other backend extra, with no protobuf pin, no
+override and no warning that it conflicts. The README says what a complaint from
+`uv pip check` means and how to clear it: let the tracking packages upgrade, or recreate the
+environment.
+
+**Consequences.** Measured on 2026-07-30: a clean resolve of `tensorflow` + `wandb` + `mlflow` +
+`tensorboard` + `opentelemetry-proto` + `grpcio-status` lands on ONE protobuf, 6.33.6, that all
+of them accept; the three packages above had each relaxed to `protobuf<8` in a release already
+out. A pin would have frozen the tracking stack for a problem that upgrading removes.
+
+**Example.**
+
+```bash
+pip install 'sonair[tensorflow]'      # resolves like any other extra
+uv pip check                          # complains only in a venv whose tracking packages are old
+```
+
+**What you may change.** You may raise the `tensorflow` floor. Do not add a protobuf pin or
+override for it; when a resolve fails, resolve it in a fresh environment first and record what
+that shows.

@@ -54,7 +54,7 @@ Each is a record of `docs/architecture.md`, by number.
   be able to compute a named quantity.
 - Models: §7 a wrapper subclasses its engine's model base · §10 a raw-TensorFlow module stays off `tf.initializers` ·
   §15 a random build is seeded at build time.
-- Environment: §6 `KERAS_BACKEND` is pinned in three places.
+- Environment: §6 `KERAS_BACKEND` is pinned in three places · §17 the `tensorflow` extra carries no protobuf pin.
 
 ## Rules
 

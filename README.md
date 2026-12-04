@@ -530,13 +530,12 @@ KERAS_BACKEND=tensorflow sonair train cfg.yaml --framework keras # the same conf
 Install with `pip install 'sonair[keras]'` — Keras alone, four small packages. `[tensorflow]`
 adds the engine on top; it is a bigger download, but **not** a dependency conflict: a clean
 resolve of TensorFlow alongside the tracking stack (wandb, mlflow, tensorboard,
-opentelemetry-proto, grpcio-status) lands on a single protobuf everything accepts — 6.33.6,
-measured 2026-07-30.
+opentelemetry-proto, grpcio-status) lands on a single protobuf everything accepts.
 
 If you install it into a long-lived environment and `uv pip check` then complains about
 protobuf, that is *incremental-install drift*, not TensorFlow: uv moves the minimum it must, so
 protobuf jumps while older `wandb` / `grpcio-status` / `opentelemetry-proto` stay pinned behind
-it. Every one of those has since relaxed to `protobuf<8`. Let them upgrade too, or recreate the
+it. Each of them accepts `protobuf<8` in its current release. Let them upgrade too, or recreate the
 environment.
 
 

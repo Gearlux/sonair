@@ -32,7 +32,7 @@ the default — so a mistyped or unsupported backend fails immediately instead o
 training the wrong thing.
 
 Every backend the CLI advertises is implemented — the roadmap is finished. An
-unbuilt one is simply absent from `FRAMEWORKS`; there is no stub to mount now that
+unbuilt one is simply absent from `FRAMEWORKS`; there is no stub to mount, because
 the backend is a flag rather than a subcommand.
 
 ## What each layer owns
@@ -90,13 +90,13 @@ different things: a model wrapper reaches somebody else's weights, while a
 convnet implements the [shared conv spec](../sonair/convnet/spec.py) and wraps
 nothing at all. That is why the convnets live together in
 [`sonair/convnet/`](../sonair/convnet/) rather than beside their backend's zoo
-wrapper — the four are the same network in four idioms, so the directory listing
+wrapper — the five are the same network in five idioms, so the directory listing
 *is* the comparison:
 
 ```
 sonair/convnet/
   spec.py                 the architecture, written once
-  torch_convnet.py        TorchConvNet        torch.nn      (lightning AND fastai)
+  torch_convnet.py        TorchConvNet        torch.nn      (lightning, torch AND fastai)
   keras_convnet.py        KerasConvNet        keras.layers
   tensorflow_convnet.py   TensorFlowConvNet   raw tf.nn ops on a tf.Module
   flax_convnet.py         FlaxConvNet         flax.nnx
@@ -164,7 +164,7 @@ Three steps, no plumbing.
 
 **1. Write the runnable.** Create `sonair/<name>_classifier.py` with a class that:
 
-- is `@configurable(task="classification", role="trainer")` so discovery tools and
+- is `@configurable(task="classification", role="trainer", framework=…)` so discovery tools and
   visual editors find it;
 - takes a `task` parameter typed as a closed `Literal`;
 - has `run()` → `initialize()` → dispatch to `@entrypoint`-tagged methods;
@@ -182,8 +182,8 @@ module registers its losses/metrics — so this is a one-entry edit and no new c
 FRAMEWORKS: Dict[str, Framework] = {
     ...,
     "jax": Framework(
-        "JAX + Flax/NNX — functional transforms, jit/pmap scaling.",
-        "sonair.jax_classification",      # or an existing set, if it shares one
+        "JAX — a jitted optax loop over a Flax model (functional transforms).",
+        None,                             # or the module that registers its losses/metrics
     ),
 }
 ```
@@ -201,12 +201,11 @@ modules serve eight backends, so five of them add nothing here. `torch` shares
 which loop calls it), `tensorflow` names `sonair.keras_classification`
 (TF >= 2.16's `tf.keras` IS Keras 3), and `fastai`'s losses are torch callables
 registered `framework="torch"`. Three name **no** module at all
-(`Backend.registrations is None`): `huggingface`, because an
+(`Framework.registrations is None`): `huggingface`, because an
 `AutoModelFor*` computes its own loss from `config.problem_type` and there is
 nothing a config could wire; `jax` and `mlx`, because optax and `mlx.nn.losses`
 ship plain FUNCTIONS, which confluid's `register` — a class decorator — cannot
-tag. Those two resolve a loss by NAME instead. (`Framework.registrations` is what
-this refers to.) When the engine's
+tag. Those two resolve a loss by NAME instead. When the engine's
 loss API *is* new, create `sonair/<framework>_classification.py` — tuples of
 *upstream* classes, a `register(...)` loop each, and a literal `__all__` naming
 every one — then add it to
@@ -282,15 +281,15 @@ lightning: !scope:framework=lightning
 keras: !scope:framework=keras
   runnable: !class:sonair.KerasClassifier
   model: !lazy:sonair.KerasModel
-    model_name: efficientvit_b0
+    model_name: MobileNetV3Small
 ```
 
 Note that **every framework-specific key is a top-level sibling** — `runnable`,
 `model`, `trackers` — rather than `model:` living inside `runnable:`. That is not
 style. A scope block replaces a *key*, taking its whole subtree with it, so a
 nested `model:` disappears the instant a block swaps the runnable, and the
-backend that inherits it dies with `__init__() missing 1 required positional
-argument: 'model'`. Keep the slots siblings and a block can override one without
+backend that inherits it dies at the start of its run with *the `model` slot is
+empty*. Keep the slots siblings and a block can override one without
 erasing another.
 
 The flip side of sharing the top level is that an inherited key is only right
@@ -328,7 +327,7 @@ matches nothing, listing the values the document declares:
 $ sonair train cfg.yaml --framework kears
 Error: No scope block matches framework='kears'. This document declares framework
 with: keras, lightning. Either use one of those values, or add a
-`!scope:framework=kears` block.
+`_scope_: {framework: kears}` block.
 ```
 
 The same check binds `default_scopes:` — its value must name a block, so a
@@ -337,7 +336,7 @@ and a bare run resolve to the one `lightning:` block rather than to a privileged
 top level.
 
 [`examples/train_efficientvit_b0_mnist.yaml`](../examples/train_efficientvit_b0_mnist.yaml)
-is built this way. Its `torch` and `keras` blocks are **live**; the rest stay
+is built this way. Its `lightning`, `torch` and `keras` blocks are **live**; the rest stay
 **commented out** — not because their runnable classes are missing (every backend
 is implemented) but because their extras are not in the workspace's selected
 frameworks, and loading the config imports every `!class:` it names, so a live
@@ -357,7 +356,9 @@ Three steps, and only the first is real work:
 2. Add a row to `FRAMEWORKS` in [`cli.py`](../sonair/cli.py) — a description and
    the module that registers its losses/metrics (or `None`) — plus the name in
    `EXPECTED_FRAMEWORKS` in `tests/test_cli_frameworks.py`, a `[<name>]` extra in
-   `pyproject.toml`, and a `confluid.configurables` entry point for the new module.
+   `pyproject.toml`, and a `confluid.configurables` entry point for the new module. The name also joins
+   `_BACKEND_NAMES` (`sonair/__init__.py`), `BACKENDS` / `METRIC_BRIDGES` (`tests/test_tracking_parity.py`),
+   `SERVED` (`tests/test_metric_slots.py`) and the sweep's `MATRIX` (`tests/test_sweep_config.py`).
 3. Add a `!scope:framework=<name>` block to a config.
 
 An unbuilt backend is not advertised: `--framework <name>` for a name that is not

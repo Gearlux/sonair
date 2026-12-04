@@ -50,7 +50,7 @@ exists yet. Leave `--pre` off: it lets pip take pre-releases of *every* dependen
 | `sonair` | nothing — CLI and config surface only |
 | `sonair[lightning]` | `torch`, `pytorch-lightning`, `timm`, `torchmetrics` |
 | `sonair[torch]` | the same MINUS `pytorch-lightning` — a hand-written loop and nothing under it |
-| `sonair[keras]` | `keras` (Keras 3 — picks torch / tensorflow / jax at run time) |
+| `sonair[keras]` | `keras` (Keras 3 — picks torch / tensorflow / jax at run time) + `torch`, the engine it runs on |
 | `sonair[tensorflow]` | `keras` + the TensorFlow engine |
 | `sonair[fastai]` | `fastai`, `torch`, `timm` (no Lightning — the two trainers are alternatives) |
 | `sonair[huggingface]` | `transformers`, `accelerate` (the Hub zoo + `Trainer`) |
@@ -133,7 +133,7 @@ its engine's own objects:
 | `lightning` | `lightning` | every `pytorch_lightning.Trainer` knob (`accelerator`, `precision`, `gradient_clip_val`, a strategy) |
 | `fastai` | `dataloaders`, `learner` | the `DataLoaders` `path`; a `Learner`'s `moms` / `splitter` / `model_dir` / `wd_bn_bias` / `train_bn` |
 | `huggingface` | `training_arguments`, `trainer` | every `TrainingArguments` knob (gradient accumulation, warmup, fp16, a scheduler); a `Trainer` **subclass** |
-| every torch backend | `optimizer` | the optimizer class and its hyperparameters |
+| `lightning`, `torch` | `optimizer` | the optimizer class and its hyperparameters |
 
 ```yaml
 # Reach a knob the backend never restates — no sonair parameter needed.
@@ -250,8 +250,8 @@ sonair frameworks                                                               
 
 The name must match a block the config declares — `--framework kears` is an error
 listing the backends that file *does* declare, not a silent fall-through to the
-default. That check is the reason the backend is a flag: it used to be a
-subcommand (`sonair keras train cfg.yaml`), which named an engine nothing ever
+default. That check is the reason the backend is a flag rather than a
+subcommand (`sonair keras train cfg.yaml`): a subcommand named an engine nothing
 compared against the config.
 
 | Backend | Model wrapper | Owns the loop with | Adds |
@@ -393,9 +393,9 @@ The two CPU rows are not fixable with the current versions, and both Apple plugi
 
 ### What a backend swap actually costs
 
-The `keras` block in the example config overrides four keys and nothing else: `runnable`,
-`model` and `preprocess`. Only that last one is a *data* difference, and it is a
-real one — **Keras is channels-last, torch is channels-first** — so the Keras chain stops
+The `keras` block in the example config overrides five keys and nothing else: `runnable`,
+`model`, `metrics` and `val_metrics` (both to `null`), and `preprocess`. Only that last one is a
+*data* difference, and it is a real one — **Keras is channels-last, torch is channels-first** — so the Keras chain stops
 after `Normalize` (leaving `HWC`) where the torch chain adds `ToTensor` to transpose to `CHW`.
 
 Everything else is shared because it belongs to neither engine: the record stream, the
@@ -405,10 +405,10 @@ metrics sidecar — and the batching, since `recordstream.keras.RecordSequence` 
 eight-line batch-shaping function plus `compile()`/`fit()` — that ratio is the demonstration.
 
 The other two blocks make the point twice more, from opposite directions. The `fastai` block
-is the smallest of the four: it overrides `runnable`, and *nothing else* — no
+is the smallest of the four: it overrides `runnable` and `val_metrics` (to `null`), and *nothing else* — no
 `model`, no `preprocess`, because fastai runs on torch and consumes the reference backend's
-`TimmModel` and its `[N, 3, H, W]` batches unchanged. The `tensorflow` block overrides no
-`model` either, for the mirror reason: in TensorFlow ≥ 2.16 `tf.keras` **is** Keras 3, so
+`TimmModel` and its `[N, 3, H, W]` batches unchanged. The `tensorflow` block wires the `keras`
+block's own `KerasModel`, for the mirror reason: in TensorFlow ≥ 2.16 `tf.keras` **is** Keras 3, so
 `KerasModel`, `keras.losses` and `keras.metrics` are the same objects the `keras` backend
 uses.
 
@@ -438,12 +438,12 @@ default and be selected by a flag. The example config ships exactly that — the
 ```yaml
 runnable: !class:sonair.LightningClassifier
 
-model: !lazy:sonair.TimmModel
+model: !partial:sonair.TimmModel
   model_name: efficientvit_b0
   pretrained: true
 
 convnet: !scope:model=convnet
-  model: !lazy:sonair.convnet.torch_convnet.TorchConvNet
+  model: !partial:sonair.convnet.torch_convnet.TorchConvNet
 ```
 
 ```bash
@@ -527,7 +527,7 @@ sonair train cfg.yaml --framework keras                          # torch (defaul
 KERAS_BACKEND=tensorflow sonair train cfg.yaml --framework keras # the same config on TensorFlow
 ```
 
-Install with `pip install 'sonair[keras]'` — Keras alone, four small packages. `[tensorflow]`
+Install with `pip install 'sonair[keras]'` — Keras and its torch engine. `[tensorflow]`
 adds the engine on top; it is a bigger download, but **not** a dependency conflict: a clean
 resolve of TensorFlow alongside the tracking stack (wandb, mlflow, tensorboard,
 opentelemetry-proto, grpcio-status) lands on a single protobuf everything accepts.
@@ -543,7 +543,7 @@ environment.
 
 | Class | timm factory | Notes |
 |-------|--------------|-------|
-| `TimmModel` | `timm.create_model(model_name, ...)` | Generic — any timm backbone via `model_name` arg, default `efficientvit_b0` |
+| `TimmModel` | `timm.create_model(model_name, ...)` | Generic — any timm backbone via the required `model_name` arg, e.g. `efficientvit_b0` |
 
 Recommended backbones for spectrogram classification:
 
@@ -643,8 +643,8 @@ in this order:
 2. An explicit `num_classes` on the trainer.
 3. A `label_map` (see below).
 4. A `!lazy:` model's pinned `num_classes` kwarg.
-5. **Derived from the data** — `recordstream.num_classes(train_set)` walks the (integer) targets and
-   returns `max(class_id) + 1`.
+5. **Derived from the data** — the walked train targets: a fitted `LabelMap`'s count for class-name
+   strings, else `max(class_id) + 1`.
 
 So the canonical flat config wires the model `!lazy:` *without* `num_classes` and lets the
 dataset drive it:
@@ -747,8 +747,8 @@ runnable: !class:sonair.LightningClassifier
 
 ## Losses and metrics
 
-Sonair defines no loss and no metric. It **registers** upstream ones so they are pickable in
-discovery surfaces and wirable from YAML — and it registers them **per engine**, because a
+Sonair defines no loss and no metric beyond two shims (`SigmoidFocalLoss`, `SparseF1Score`). It
+**registers** upstream ones so they are pickable in discovery surfaces and wirable from YAML — and it registers them **per engine**, because a
 loss is engine-bound: a `torch.nn` loss cannot be handed to `KerasClassifier`, and a
 `keras.losses` one cannot be handed to `LightningClassifier`.
 
@@ -834,7 +834,7 @@ not, so the sweep config asks each engine for it in that engine's own vocabulary
 
 Two of those rows are the whole reason this section exists.
 
-**`SparseF1Score`** is the one loss/metric class sonair owns; everything else in
+**`SparseF1Score`** is the one Keras metric class sonair owns; everything else in
 `keras_classification.py` is an upstream class registered as-is. Keras's `F1Score` compares two
 `[N, C]` tensors, while a single-label run here produces int64 class ids `[N]` — wired as it
 stands it dies on the first batch with the same *"size of tensor a (32) must match tensor b
@@ -1046,7 +1046,7 @@ key: the ClearML SDK reads `CLEARML_API_HOST` / `_WEB_HOST` / `_FILES_HOST` and 
 credentials straight from the environment (`offline: true` records to local disk instead
 and needs no server and no credentials).
 
-`examples/train_efficientvit_b0_mnist.yaml` carries all four as commented alternatives.
+`examples/train_efficientvit_b0_mnist.yaml` wires TensorBoard and carries the other three as commented alternatives.
 
 ### Naming what a run records
 
@@ -1113,11 +1113,11 @@ Listed with defaults in [`env.complete`](https://github.com/Gearlux/sonair/blob/
 
 | Package | Purpose |
 |---------|---------|
-| `matrainer` | Optional experiment tracking (`load_lightning_checkpoint` / `load_lightning_checkpoint`). |
+| `matrainer` | The trainer machinery every backend runs on, the sweep driver, and optional experiment tracking. |
 | `confluid` | YAML-driven dependency injection (`@configurable`, `!class:`, `!ref:`). |
 | `recordstream` | Record / Stream pipeline plumbing. |
 | `loggair` | Structured logging. |
-| `timm` | Underlying timm classification backbones (`[lightning]`, `[fastai]`). |
+| `timm` | Underlying timm classification backbones (`[lightning]`, `[torch]`, `[fastai]`). |
 | `torch`, `torchmetrics`, `pytorch-lightning` | Standard PyTorch stack (`[lightning]`). |
 | `keras` | Keras 3 — the API both `[keras]` and `[tensorflow]` wire to. |
 | `tensorflow` | The engine under `[tensorflow]`, and what makes SavedModel export possible. |

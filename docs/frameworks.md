@@ -345,9 +345,9 @@ extra (`pip install 'sonair[tensorflow]'`) and uncomment the block you want:
 uncommenting one both activates that backend and declares the `framework`
 dimension, which is what makes the implicit `--framework <name>` flag bind.
 
-## Adding a backend
+## Checklist for a new backend
 
-Three steps, and only the first is real work:
+The steps of [Adding a backend](#adding-a-backend) in short, with every list the name joins:
 
 1. Write `sonair/<name>_classifier.py` — a runnable class with a `task` Literal,
    `run()` → `initialize()` → `@entrypoint`-tagged methods, and

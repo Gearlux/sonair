@@ -197,6 +197,9 @@ sonair = "sonair.cli:app"
 # a sink, which is why it is here rather than beside the model modules — the entry-point rule is
 # "every module that registers a configurable", not "every backend".
 sonair-image-folder = "sonair.image_folder"
+# The evaluation of a classifier on one set (`recordstream run eval@<set>.yaml`): it scores records a stream
+# predicted and writes its tables beside the run. numpy only — not a backend either.
+sonair-classification-evaluation = "sonair.classification_evaluation"
 sonair-lightning = "sonair.lightning_classifier"
 # The bare-torch runnable. It shares `sonair.torch_classification` (declared below) with
 # the lightning backend rather than bringing a set of its own — a `torch.nn` loss does not

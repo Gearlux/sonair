@@ -745,6 +745,53 @@ runnable: !class:sonair.LightningClassifier
         sink: ...
 ```
 
+## Evaluating a run on a set
+
+`ClassificationEvaluation` scores a set's predicted classes against their truth and writes the tables beside the run,
+in `<run>/evaluation/<set>/`. It predicts nothing itself: its `records` are a stream whose last step is recordstream's
+`ModelPredict` (`kind: classification`), so any model a wrapper answers for is scored the same way. The step's
+`score` (the confidence of the class it gave) and `raw` (the scores of every class) are read when they are there.
+
+```yaml
+runnable: !class:sonair.classification_evaluation.ClassificationEvaluation
+  run_folder: ./runs/mnist_classification/efficientvit_b0_mnist   # its tables go under evaluation/<name>/
+  name: val
+  records: !class:recordstream.core.stream.Stream
+    source: !class:recordstream.sources.huggingface.HuggingFaceSource
+      path: ylecun/mnist
+      split: test
+    ops:
+      - !class:recordstream.ops.image.ConvertToImage {width: 224, height: 224}
+      - !class:albumentations.Normalize {mean: [0.485, 0.456, 0.406], std: [0.229, 0.224, 0.225]}
+      - !class:recordstream.ops.torch.ToTensor {}
+      - !class:recordstream.ops.predict.ModelPredict
+        model: !class:sonair.timm_model.TimmModel
+          model_name: efficientvit_b0
+          num_classes: 10
+          pretrained: false
+          checkpoint_path: ./runs/mnist_classification/efficientvit_b0_mnist/checkpoints/last.ckpt
+        kind: classification
+        output: predictions               # the class id
+        score: score                      # its confidence
+        raw: scores                       # every class's score
+```
+
+| file | holds |
+|---|---|
+| `summary.yaml` | accuracy and macro F1 over the classes, accuracy over the records, top-5 accuracy (five classes or more, with every record's scores), the median time per record, the device |
+| `per_class.csv` | per class: its truth records, the records given it, the correct ones, precision, recall, F1 |
+| `confusion.csv` | truth class × predicted class: the records of each pair |
+| `per_record.csv` | per record: its truth, the class given it, that class's confidence, the probability given its truth, whether it is right |
+| `thresholds.csv` | per confidence 0.00 … 0.95: the records at or above it, their share of all and their accuracy |
+| `records.csv` | per record: its id and the file it was read from |
+
+`accuracy` is torchmetrics' `MulticlassAccuracy` at its default `average="macro"` — each class's recall, averaged —
+which is what the torch backends log as `val/accuracy`; `overall_accuracy` is the share of all records classified
+right. Every mean weighs each class the same; a class the model gave records it never held counts 0, and a class
+neither side holds counts for nothing. So on the same records and model, `accuracy` and `f1_macro` equal the
+training's `val/accuracy` and `val/f1_macro`. The folder is built hidden and moved into place, so a reader never sees
+half of it; a second evaluation replaces the first.
+
 ## Losses and metrics
 
 Sonair defines no loss and no metric beyond two shims (`SigmoidFocalLoss`, `SparseF1Score`). It

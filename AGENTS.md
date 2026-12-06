@@ -31,6 +31,7 @@ own full flat `__init__`:
 | `timm_model.py`, `keras_model.py`, `tensorflow_model.py`, `huggingface_model.py` | the zoo wrappers (`TimmModel`, `KerasModel`, `TensorFlowModel`, `HuggingFaceModel`) |
 | `convnet/` | `spec.py` plus five implementations of one conv net (torch, keras, tensorflow, flax, mlx) |
 | `image_folder.py` | the folder-per-class reader and writer (`ImageFolderSource`, `ImageFolderSink`) |
+| `classification_evaluation.py` | `ClassificationEvaluation`: a classifier's predicted classes scored on one set, its tables in `<run>/evaluation/<set>/` |
 | `graphs/` | the flow graph a model package is written from (`timm_classifier.model.yaml`) |
 | `_keras.py`, `_tensorflow.py` | the Keras import shims |
 | `cli.py` | the `FRAMEWORKS` table only, on `matrainer.cli` |
@@ -190,6 +191,18 @@ Each is a record of `docs/architecture.md`, by number.
 - **`ImageFolderSink(delete_original=…)` keeps all five guards** (`::TestDeleteOriginalIsAMove`): off by default; the
   original is deleted only after the new file exists; never when source and destination are the same file; a failed
   removal leaves the write standing; a record with no source path is written without moving anything.
+
+### Evaluation
+
+- **`ClassificationEvaluation` SCORES records and predicts nothing:** the stream it is given predicts (a `ModelPredict`
+  step, `kind: classification`), so every model is evaluated the same way. It is no backend's evaluator — a backend's
+  `test` task stays its own. Its numbers come from ONE confusion over every record; `accuracy`, `f1_macro` and
+  `top5_accuracy` are torchmetrics' `MulticlassAccuracy` / `MulticlassF1Score` at their default `average="macro"`,
+  so they equal the training's `val/accuracy` and `val/f1_macro`; `overall_accuracy` is the share of all records
+  (`tests/test_classification_evaluation.py::TestTheNumbers`).
+- **It writes `<run>/evaluation/<name>/` whole,** built in a hidden folder beside it and moved in place; a second
+  evaluation replaces the first. The parameter is `run_folder`, never `run`
+  (`tests/test_classification_evaluation.py::TestTheFolderItWrites`).
 
 ### Sweep
 

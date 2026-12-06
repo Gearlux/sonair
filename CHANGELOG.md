@@ -13,6 +13,12 @@ All notable changes to this project are documented here. The format follows
   saw the picture in. `examples/package_timm.yaml` writes it as a package declaring `model_input`, `latent`,
   `model_output` and `output`, so an analysis reads every record in the classifier's own space
   (`matrainer.model_stages.ModelStage`, `to: latent`).
+- **`ClassificationEvaluation`** — a classifier scored on one evaluation set: the classes a stream predicted (a
+  `ModelPredict` step) against their truth, written to `<run>/evaluation/<set>/` as `summary.yaml` (accuracy and
+  macro F1 over the classes, accuracy over the records, top-5 accuracy, time per record), `per_class.csv`,
+  `confusion.csv`, `per_record.csv`, `thresholds.csv` (the records kept at each confidence and their accuracy) and
+  `records.csv`. Its means equal torchmetrics' macro ones, so they are the training's `val/accuracy` and
+  `val/f1_macro`.
 
 ## [0.1.0a2] — 2026-11-26
 

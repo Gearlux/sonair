@@ -229,7 +229,7 @@ class ClassificationEvaluation:
             count += 1
 
     def _file(self, record: Mapping[str, Any]) -> str:
-        named = record.get(self.file) if self.file else None
+        named = item_value(record.get(self.file)) if self.file else None  # a source may wrap it in a Label
         return str(named) if isinstance(named, (str, os.PathLike)) else ""
 
     def _device(self) -> str:

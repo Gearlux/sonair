@@ -154,6 +154,10 @@ class TestTheFolderItWrites:
             {"record": "r1", "file": "/data/r1.png"},
         ]
 
+    def test_a_file_a_source_wrapped_in_a_label_is_the_records_file(self, tmp_path: Path) -> None:
+        records = [{**record, "file": Label(record["file"])} for record in _records()]
+        assert _rows(_evaluated(tmp_path, records) / "records.csv")[0] == {"record": "r0", "file": "/data/r0.png"}
+
     def test_records_without_scores_have_no_thresholds_and_no_truth_score(self, tmp_path: Path) -> None:
         records = [{key: value for key, value in record.items() if key != "scores"} for record in _records()]
         folder = _evaluated(tmp_path, records)

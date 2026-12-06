@@ -28,7 +28,7 @@ from loggair import get_logger
 from PIL import Image as PILImage
 from recordstream import Record, item_data
 from recordstream.sources.huggingface import HuggingFaceSource
-from recordstream.storage.base import Storage
+from recordstream.storage.base import DatasetStorage
 
 logger = get_logger(__name__)
 
@@ -128,7 +128,7 @@ class ImageFolderSource:
 
 
 @configurable(category="sink")
-class ImageFolderSink(Storage):
+class ImageFolderSink(DatasetStorage):
     """Write records back out as a folder-per-class image dataset.
 
     Wired as the ``sink:`` of a :class:`~recordstream.processing.DatasetProcessor`. Each record

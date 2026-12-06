@@ -191,6 +191,8 @@ Each is a record of `docs/architecture.md`, by number.
 - **`ImageFolderSink(delete_original=…)` keeps all five guards** (`::TestDeleteOriginalIsAMove`): off by default; the
   original is deleted only after the new file exists; never when source and destination are the same file; a failed
   removal leaves the write standing; a record with no source path is written without moving anything.
+- **`ImageFolderSink` is a recordstream `DatasetStorage`:** what a sink writes is its type, and it writes every record
+  as a dataset its reader reads back (`::test_the_writer_says_by_its_type_that_it_writes_a_dataset`).
 
 ### Evaluation
 

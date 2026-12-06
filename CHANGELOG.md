@@ -20,6 +20,11 @@ All notable changes to this project are documented here. The format follows
   `records.csv`. Its means equal torchmetrics' macro ones, so they are the training's `val/accuracy` and
   `val/f1_macro`.
 
+### Changed
+- **`ImageFolderSink` says by its type that it writes a dataset**: it is a recordstream `DatasetStorage`
+  (`recordstream.storage.base`), so a program offering the sinks that write a dataset finds it. sonair requires
+  recordstream 0.1.0a5 (was `>=0.1.0a4`), in the core and in every extra.
+
 ## [0.1.0a2] — 2026-11-26
 
 ### Changed

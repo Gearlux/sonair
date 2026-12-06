@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 from PIL import Image as PILImage
 from recordstream import Image, Label
+from recordstream.storage.base import DatasetStorage
 
 from sonair.image_folder import SOURCE_FILE_KEY, ImageFolderSink, ImageFolderSource
 
@@ -227,3 +228,8 @@ class TestClassNamesAreTheDirectoryNames:
 
     def test_a_missing_root_is_empty_not_an_error(self, tmp_path: Path) -> None:
         assert ImageFolderSource(root=str(tmp_path / "nope")).class_names == []
+
+
+def test_the_writer_says_by_its_type_that_it_writes_a_dataset() -> None:
+    """Every record it is given lands as a picture in its class's folder, which the reader reads back as a dataset."""
+    assert issubclass(ImageFolderSink, DatasetStorage)

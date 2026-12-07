@@ -155,6 +155,9 @@ class ImageFolderSink(DatasetStorage):
         target_key: Record entry carrying the label that names the folder.
     """
 
+    #: What reads a folder this sink wrote back (``DatasetStorage.read_by``).
+    read_by = "sonair.image_folder.ImageFolderSource"
+
     def __init__(
         self,
         root: Union[str, Path] = "",

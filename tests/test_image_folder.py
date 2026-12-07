@@ -233,3 +233,4 @@ class TestClassNamesAreTheDirectoryNames:
 def test_the_writer_says_by_its_type_that_it_writes_a_dataset() -> None:
     """Every record it is given lands as a picture in its class's folder, which the reader reads back as a dataset."""
     assert issubclass(ImageFolderSink, DatasetStorage)
+    assert ImageFolderSink.read_by == "sonair.image_folder.ImageFolderSource"  # what reads its folder back

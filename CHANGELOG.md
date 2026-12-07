@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **`ImageFolderSink` says what reads its folder back:** `ImageFolderSink.read_by` is
+  `sonair.image_folder.ImageFolderSource` (recordstream's `DatasetStorage.read_by`).
 - **A timm classifier as a model package with stages** — `sonair/graphs/timm_classifier.model.yaml` runs the
   classifier on one record: the picture prepared as the training example prepares it (the same pixels), the
   classifier, and its class; beside them the logits, the pooled features its head reads and the frame the network

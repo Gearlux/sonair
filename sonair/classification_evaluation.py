@@ -34,64 +34,30 @@ model gave records it never held counts 0, and a class neither side holds counts
 prediction all count; the median over the records.
 """
 
-import csv
-import math
-import os
-import platform
-import shutil
-import time
-from datetime import datetime, timezone
-from pathlib import Path
-from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
-import yaml
 from confluid import configurable
 from loggair import get_logger
+from matrainer.evaluation import Evaluation, Scored, Table, rounded
 from recordstream import is_class_id, item_data, item_value
 
 logger = get_logger(__name__)
 
-#: The folder under a run every evaluation lies in, one folder per evaluation set.
-EVALUATION_DIR = "evaluation"
-#: What each file holds — the names ``summary.yaml`` lists.
-FILES = {
-    "per_class": "per_class.csv",
-    "confusion": "confusion.csv",
-    "per_record": "per_record.csv",
-    "thresholds": "thresholds.csv",
-    "records": "records.csv",
-}
 #: The confidences ``thresholds.csv`` holds a row of.
 CONFIDENCES = tuple(round(step * 0.05, 2) for step in range(20))
 #: The ``k`` of the top-k accuracy.
 TOP_K = 5
 
 
-class _Scored:
-    """One record as scored: its id, file, truth, the class given it, its confidence and its scores."""
+class _Answer:
+    """One record's answer as scored: its truth, the class given it, its confidence and its scores."""
 
-    def __init__(
-        self, record_id: str, file: str, truth: int, predicted: int, score: Optional[float], probabilities: Any
-    ) -> None:
-        self.record_id = record_id
-        self.file = file
+    def __init__(self, truth: int, predicted: int, score: Optional[float], probabilities: Any) -> None:
         self.truth = truth
         self.predicted = predicted
         self.score = score
         self.probabilities: Optional[np.ndarray] = probabilities
-
-
-def _rounded(value: Optional[float]) -> Any:
-    return None if value is None or (isinstance(value, float) and math.isnan(value)) else round(float(value), 6)
-
-
-def _write_csv(path: Path, columns: Sequence[str], rows: Iterable[Sequence[Any]]) -> None:
-    with path.open("w", newline="") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(columns)
-        for row in rows:
-            writer.writerow(["" if value is None else value for value in row])
 
 
 def probabilities(scores: Any) -> np.ndarray:
@@ -132,7 +98,7 @@ def macro(values: np.ndarray, held: np.ndarray) -> Optional[float]:
     return float(np.mean(kept)) if kept.size else None
 
 
-def top_k_accuracy(scored: Sequence[_Scored], count: int, k: int) -> Optional[float]:
+def top_k_accuracy(scored: Sequence[_Answer], count: int, k: int) -> Optional[float]:
     """torchmetrics' ``MulticlassAccuracy(top_k=k)``: each class's recall — its records whose truth is among the
     ``k`` classes scored highest — averaged over the classes some record holds as its truth (torchmetrics weighs a
     class by ``tp + fn`` when ``k`` is over 1). ``None`` without every record's scores or with fewer than ``k``
@@ -153,8 +119,9 @@ def top_k_accuracy(scored: Sequence[_Scored], count: int, k: int) -> Optional[fl
 
 
 @configurable(task="classification", role="evaluation", framework="numpy")
-class ClassificationEvaluation:
-    """A classifier scored on one evaluation set, written to ``<run>/evaluation/<name>/`` (the module's table).
+class ClassificationEvaluation(Evaluation):
+    """A classifier scored on one evaluation set, written to ``<run>/evaluation/<name>/`` (the module's table; the
+    folder is :mod:`matrainer.evaluation`'s).
 
     Args:
         records: The evaluation set's records, each with its truth and the model's answer — a stream whose last step
@@ -187,54 +154,18 @@ class ClassificationEvaluation:
         num_classes: int = 0,
         file: str = "file",
     ) -> None:
-        self.records = records
-        self.run_folder = str(run_folder)
-        self.name = str(name)
-        self.truth = str(truth)
-        self.predictions = str(predictions)
+        super().__init__(
+            records=records, run_folder=run_folder, name=name, truth=truth, predictions=predictions, file=file
+        )
         self.score = str(score or "")
         self.scores = str(scores or "")
         self.class_names = [str(name) for name in class_names] if class_names else []
         self.num_classes = int(num_classes)
-        self.file = str(file or "")
-
-    @property
-    def run_path(self) -> Path:
-        return Path(os.path.expanduser(os.path.expandvars(self.run_folder)))
-
-    def folder(self) -> Path:
-        """Where the evaluation is written: ``<run>/evaluation/<name>/``."""
-        return self.run_path / EVALUATION_DIR / self.name
 
     def _check(self) -> None:
-        if self.records is None:
-            raise ValueError("ClassificationEvaluation needs `records`: the evaluation set, predicted by its last step")
-        if not self.run_folder or not self.name:
-            raise ValueError(
-                "ClassificationEvaluation needs `run_folder` (the run's) and `name` (the evaluation set's)"
-            )
+        super()._check()
         if self.num_classes < 0:
             raise ValueError(f"ClassificationEvaluation: num_classes is 0 or more, got {self.num_classes}")
-
-    def _ids(self) -> Iterator[str]:
-        try:
-            from recordstream.record_id import record_ids
-
-            yield from record_ids(self.records)
-        except Exception as exc:  # noqa: BLE001 - a stream that cannot name its records is numbered
-            logger.debug(f"ClassificationEvaluation: the records are numbered ({exc})")
-        count = 0
-        while True:
-            yield str(count)
-            count += 1
-
-    def _file(self, record: Mapping[str, Any]) -> str:
-        named = item_value(record.get(self.file)) if self.file else None  # a source may wrap it in a Label
-        return str(named) if isinstance(named, (str, os.PathLike)) else ""
-
-    def _device(self) -> str:
-        devices = [str(getattr(op, "resolved_device", "") or "") for op in getattr(self.records, "ops", None) or []]
-        return ", ".join(dict.fromkeys(device for device in devices if device))
 
     def _class_id(self, value: Any, side: str, record_id: str) -> int:
         """The class id a record entry holds: an id as it is, a name by its place in ``class_names``."""
@@ -249,73 +180,53 @@ class ClassificationEvaluation:
             f"{known}"
         )
 
-    def _scored(self) -> Tuple[List[_Scored], List[float]]:
-        """Every record as scored, and how long each took to come."""
-        scored: List[_Scored] = []
-        times: List[float] = []
-        ids = self._ids()
-        records = iter(self.records)
-        while True:
-            started = time.perf_counter()
-            try:
-                record = next(records)
-            except StopIteration:
-                break
-            times.append(time.perf_counter() - started)
-            record_id = str(record.get("id") or record.get("record_id") or next(ids))
-            truth, found = record.get(self.truth), record.get(self.predictions)
-            if truth is None or found is None:
-                missing = self.truth if truth is None else self.predictions
-                raise ValueError(
-                    f"ClassificationEvaluation: record {record_id} has no {missing!r} — the truth is `truth`, the "
-                    "model's answer `predictions` (a ModelPredict step's `output`)"
-                )
-            truth_id = self._class_id(truth, "truth", record_id)
-            predicted = self._class_id(found, "prediction", record_id)
-            raw = record.get(self.scores) if self.scores else None
-            row = probabilities(raw) if raw is not None else None
-            confidence = record.get(self.score) if self.score else None
-            if confidence is not None:
-                score: Optional[float] = float(item_value(confidence))
-            elif row is not None and predicted < row.size:
-                score = float(row[predicted])
-            else:
-                score = None
-            scored.append(_Scored(record_id, self._file(record), truth_id, predicted, score, row))
-        return scored, times
+    def _answer(self, record_id: str, record: Any) -> _Answer:
+        """One record's truth, the class given it, its confidence and its scores."""
+        truth_id = self._class_id(record.get(self.truth), "truth", record_id)
+        predicted = self._class_id(record.get(self.predictions), "prediction", record_id)
+        raw = record.get(self.scores) if self.scores else None
+        row = probabilities(raw) if raw is not None else None
+        confidence = record.get(self.score) if self.score else None
+        if confidence is not None:
+            score: Optional[float] = float(item_value(confidence))
+        elif row is not None and predicted < row.size:
+            score = float(row[predicted])
+        else:
+            score = None
+        return _Answer(truth_id, predicted, score, row)
 
-    def _class_count(self, scored: Sequence[_Scored]) -> int:
+    def _class_count(self, answers: Sequence[_Answer]) -> int:
         if self.num_classes:
             return self.num_classes
-        highest = max((max(one.truth, one.predicted) for one in scored), default=-1)
-        widest = max((one.probabilities.size for one in scored if one.probabilities is not None), default=0)
+        highest = max((max(one.truth, one.predicted) for one in answers), default=-1)
+        widest = max((one.probabilities.size for one in answers if one.probabilities is not None), default=0)
         return max(highest + 1, widest, len(self.class_names), 1)
 
-    def _confusion(self, scored: Sequence[_Scored], count: int) -> np.ndarray:
+    def _confusion(self, scored: Sequence[Scored[_Answer]], count: int) -> np.ndarray:
         for one in scored:
-            for side, value in (("truth", one.truth), ("prediction", one.predicted)):
+            for side, value in (("truth", one.value.truth), ("prediction", one.value.predicted)):
                 if value < 0 or value >= count:
                     raise ValueError(
                         f"ClassificationEvaluation: record {one.record_id}'s {side} is the class {value}, outside "
                         f"0 … {count - 1} — set num_classes"
                     )
-        truth = np.asarray([one.truth for one in scored], dtype=np.int64)
-        found = np.asarray([one.predicted for one in scored], dtype=np.int64)
+        truth = np.asarray([one.value.truth for one in scored], dtype=np.int64)
+        found = np.asarray([one.value.predicted for one in scored], dtype=np.int64)
         return np.bincount(truth * count + found, minlength=count * count).reshape(count, count)
 
     @staticmethod
-    def _thresholds(scored: Sequence[_Scored]) -> List[List[Any]]:
+    def _thresholds(answers: Sequence[_Answer]) -> List[List[Any]]:
         """A row per confidence of :data:`CONFIDENCES`: the records kept at it, their share and their accuracy."""
         rows: List[List[Any]] = []
         for confidence in CONFIDENCES:
-            kept = [one for one in scored if one.score is not None and one.score >= confidence]
+            kept = [one for one in answers if one.score is not None and one.score >= confidence]
             right = sum(1 for one in kept if one.truth == one.predicted)
             rows.append(
                 [
                     confidence,
                     len(kept),
-                    _rounded(len(kept) / len(scored)),
-                    _rounded(right / len(kept) if kept else None),
+                    rounded(len(kept) / len(answers)),
+                    rounded(right / len(kept) if kept else None),
                 ]
             )
         return rows
@@ -323,97 +234,75 @@ class ClassificationEvaluation:
     def run(self) -> Dict[str, Any]:
         """Score the records and write the evaluation's folder; answers its summary."""
         self._check()
-        scored, times = self._scored()
-        count = self._class_count(scored)
+        scored, times = self._scored(self._answer)
+        answers = [one.value for one in scored]
+        count = self._class_count(answers)
         classes = [self.class_names[i] if i < len(self.class_names) else str(i) for i in range(count)]
         total = self._confusion(scored, count)
-        logger.info(f"ClassificationEvaluation: {len(scored)} records of {self.name!r} scored; writing the tables")
-        writing = self.folder().with_name(f".{self.name}.writing")
-        if writing.exists():
-            shutil.rmtree(writing)
-        writing.mkdir(parents=True)
-
         numbers = per_class(total)
-        _write_csv(
-            writing / FILES["per_class"],
-            ["class", "truth", "predicted", "correct", "precision", "recall", "F1"],
-            (
-                [
-                    classes[i],
-                    int(total[i].sum()),
-                    int(total[:, i].sum()),
-                    int(total[i, i]),
-                    *(_rounded(numbers[key][i]) for key in ("precision", "recall", "f1")),
-                ]
-                for i in range(count)
+        tables = [
+            Table(
+                "per_class",
+                ["class", "truth", "predicted", "correct", "precision", "recall", "F1"],
+                (
+                    [
+                        classes[i],
+                        int(total[i].sum()),
+                        int(total[:, i].sum()),
+                        int(total[i, i]),
+                        *(rounded(numbers[key][i]) for key in ("precision", "recall", "f1")),
+                    ]
+                    for i in range(count)
+                ),
             ),
-        )
-        _write_csv(
-            writing / FILES["confusion"],
-            ["truth", "predicted", "count"],
-            ([classes[t], classes[p], int(total[t, p])] for t in range(count) for p in range(count) if total[t, p]),
-        )
-        _write_csv(
-            writing / FILES["per_record"],
-            ["record", "truth", "predicted", "score", "truth_score", "correct"],
-            (
-                [
-                    one.record_id,
-                    classes[one.truth],
-                    classes[one.predicted],
-                    _rounded(one.score),
-                    (
-                        _rounded(float(one.probabilities[one.truth]))
-                        if one.probabilities is not None and one.truth < one.probabilities.size
-                        else None
-                    ),
-                    int(one.truth == one.predicted),
-                ]
-                for one in scored
+            Table(
+                "confusion",
+                ["truth", "predicted", "count"],
+                ([classes[t], classes[p], int(total[t, p])] for t in range(count) for p in range(count) if total[t, p]),
             ),
-        )
-        files = dict(FILES)
-        if scored and all(one.score is not None for one in scored):
-            _write_csv(
-                writing / FILES["thresholds"], ["confidence", "kept", "coverage", "accuracy"], self._thresholds(scored)
+            Table(
+                "per_record",
+                ["record", "truth", "predicted", "score", "truth_score", "correct"],
+                (
+                    [
+                        one.record_id,
+                        classes[one.value.truth],
+                        classes[one.value.predicted],
+                        rounded(one.value.score),
+                        (
+                            rounded(float(one.value.probabilities[one.value.truth]))
+                            if one.value.probabilities is not None and one.value.truth < one.value.probabilities.size
+                            else None
+                        ),
+                        int(one.value.truth == one.value.predicted),
+                    ]
+                    for one in scored
+                ),
+            ),
+        ]
+        if answers and all(one.score is not None for one in answers):
+            tables.append(
+                Table("thresholds", ["confidence", "kept", "coverage", "accuracy"], self._thresholds(answers))
             )
-        else:
-            del files["thresholds"]
-        _write_csv(writing / FILES["records"], ["record", "file"], [[one.record_id, one.file] for one in scored])
-
         metrics: Dict[str, Any] = {
-            "accuracy": _rounded(macro(numbers["recall"], numbers["held"])),
-            "f1_macro": _rounded(macro(numbers["f1"], numbers["held"])),
-            "overall_accuracy": _rounded(np.trace(total) / len(scored) if scored else None),
+            "accuracy": rounded(macro(numbers["recall"], numbers["held"])),
+            "f1_macro": rounded(macro(numbers["f1"], numbers["held"])),
+            "overall_accuracy": rounded(np.trace(total) / len(scored) if scored else None),
         }
-        top = top_k_accuracy(scored, count, TOP_K)
+        top = top_k_accuracy(answers, count, TOP_K)
         if top is not None:
-            metrics[f"top{TOP_K}_accuracy"] = _rounded(top)
-        metrics["median_time_ms"] = _rounded(float(np.median(times)) * 1000) if times else None
-        summary: Dict[str, Any] = {
-            "eval_set": self.name,
-            "run": str(self.run_path.resolve()),
-            "evaluated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "records": len(scored),
-            "classes": classes,
-            "metrics": metrics,
-            "device": self._device(),
-            "machine": platform.machine(),
-            "files": files,
-        }
-        (writing / "summary.yaml").write_text(yaml.safe_dump(summary, sort_keys=False))
-        final = self.folder()
-        if final.exists():
-            shutil.rmtree(final)
-        os.replace(writing, final)
-        logger.info(f"ClassificationEvaluation: written to {final}")
-        return summary
+            metrics[f"top{TOP_K}_accuracy"] = rounded(top)
+        return self._write(
+            records=[(one.record_id, one.file) for one in scored],
+            times=times,
+            fields={"classes": classes},
+            metrics=metrics,
+            tables=tables,
+        )
 
 
 __all__ = [
     "CONFIDENCES",
-    "EVALUATION_DIR",
-    "FILES",
     "TOP_K",
     "ClassificationEvaluation",
     "macro",

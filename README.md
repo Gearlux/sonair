@@ -789,8 +789,9 @@ runnable: !class:sonair.classification_evaluation.ClassificationEvaluation
 which is what the torch backends log as `val/accuracy`; `overall_accuracy` is the share of all records classified
 right. Every mean weighs each class the same; a class the model gave records it never held counts 0, and a class
 neither side holds counts for nothing. So on the same records and model, `accuracy` and `f1_macro` equal the
-training's `val/accuracy` and `val/f1_macro`. The folder is built hidden and moved into place, so a reader never sees
-half of it; a second evaluation replaces the first.
+training's `val/accuracy` and `val/f1_macro`. The folder is matrainer's
+([Evaluations](https://github.com/Gearlux/matrainer/blob/main/docs/evaluation.md)): built hidden and moved into place, so a reader never sees half of it, and read back with
+`matrainer.evaluation.read_summary` / `read_table`; a second evaluation replaces the first.
 
 ## Losses and metrics
 

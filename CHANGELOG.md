@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **`ClassificationEvaluation` is a `matrainer.evaluation.Evaluation`:** the folder, its summary's common part, `records.csv` and the
+  whole-folder write are matrainer's, which owns the format; the folder written is unchanged.
+
 ### Added
 - **`ImageFolderSink` says what reads its folder back:** `ImageFolderSink.read_by` is
   `sonair.image_folder.ImageFolderSource` (recordstream's `DatasetStorage.read_by`).

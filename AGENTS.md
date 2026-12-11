@@ -203,9 +203,10 @@ Each is a record of `docs/architecture.md`, by number.
   `top5_accuracy` are torchmetrics' `MulticlassAccuracy` / `MulticlassF1Score` at their default `average="macro"`,
   so they equal the training's `val/accuracy` and `val/f1_macro`; `overall_accuracy` is the share of all records
   (`tests/test_classification_evaluation.py::TestTheNumbers`).
-- **It writes `<run>/evaluation/<name>/` whole,** built in a hidden folder beside it and moved in place; a second
-  evaluation replaces the first. The parameter is `run_folder`, never `run`
-  (`tests/test_classification_evaluation.py::TestTheFolderItWrites`).
+- **It is a `matrainer.evaluation.Evaluation`, tagged `role="evaluation"`:** the folder `<run>/evaluation/<name>/`,
+  `summary.yaml`'s common part, `records.csv`, the record loop and the whole-folder write are matrainer's (its
+  `docs/evaluation.md`); this class keeps only its settings, its scoring and its tables — never a folder constant, a
+  CSV writer or a record loop of its own (`tests/test_classification_evaluation.py::TestTheFolderItWrites`).
 
 ### Sweep
 

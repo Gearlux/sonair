@@ -230,6 +230,16 @@ class TestClassNamesAreTheDirectoryNames:
         assert ImageFolderSource(root=str(tmp_path / "nope")).class_names == []
 
 
+def test_a_val_split_the_sink_wrote_is_read_back_with_the_class_ids_of_the_train_split(tmp_path: Path) -> None:
+    for split, labels in (("train", [0, 1]), ("val", [1])):
+        with ImageFolderSink(root=tmp_path, split=split) as sink:
+            for index in labels:
+                sink.write(_record(index, ["cat", "dog"]))
+    source = ImageFolderSource(root=tmp_path, split="val")
+    assert len(source) == 1 and source.class_names == ["dog"]
+    assert source[0]["class"].value == 1  # dog's id among cat and dog, not the first of the folders of val
+
+
 def test_the_writer_says_by_its_type_that_it_writes_a_dataset() -> None:
     """Every record it is given lands as a picture in its class's folder, which the reader reads back as a dataset."""
     assert issubclass(ImageFolderSink, DatasetStorage)

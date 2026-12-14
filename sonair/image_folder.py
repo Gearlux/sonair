@@ -34,6 +34,8 @@ logger = get_logger(__name__)
 
 #: Record entry carrying the file a record was read from (stamped by the source).
 SOURCE_FILE_KEY = "hf_file"
+#: What the delegate's loader calls the split it finds in a folder of another name.
+_LOADER_SPLITS = {"val": "validation", "valid": "validation", "dev": "validation"}
 
 
 @configurable(category="source")
@@ -52,7 +54,7 @@ class ImageFolderSource:
     Args:
         root: Dataset root directory (a path; a string is accepted and converted). The folders
             under it — or under ``split`` — name the classes.
-        split: Sub-directory to read when the dataset has a split level (``train`` / ``test``);
+        split: Sub-directory to read when the dataset has a split level (``train`` / ``val`` / ``test``);
             the loader's own default applies when the tree has no split level.
 
     Example:
@@ -75,7 +77,8 @@ class ImageFolderSource:
         if self._reader is None:
             if not str(self.root) or str(self.root) == ".":
                 raise ValueError("ImageFolderSource.root is empty — set it to the dataset directory.")
-            self._reader = HuggingFaceSource(path=str(self.root.expanduser()), split=self.split)
+            split = _LOADER_SPLITS.get(self.split, self.split)
+            self._reader = HuggingFaceSource(path=str(self.root.expanduser()), split=split)
         return self._reader
 
     @property

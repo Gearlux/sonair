@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **`ImageFolderSource` reads a `val` folder.** `split: val`, as `ImageFolderSink` writes it, was refused as an unknown split.
+
 ### Changed
 - **`ClassificationEvaluation` is a `matrainer.evaluation.Evaluation`:** the folder, its summary's common part, `records.csv` and the
   whole-folder write are matrainer's, which owns the format; the folder written is unchanged.

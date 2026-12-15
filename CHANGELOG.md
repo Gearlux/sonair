@@ -22,6 +22,8 @@ All notable changes to this project are documented here. The format follows
   whole-folder write are matrainer's, which owns the format; the folder written is unchanged.
 
 ### Added
+- **The wheel on PyPI tells a coding agent how to use sonair.** It carries the README and the docs pages as an agent
+  skill, at `sonair/.agents/skills/sonair/` in the installed package.
 - **A JAX or MLX training keeps its model** — `JaxClassifier` and `MlxClassifier` write
   `model.safetensors` into their `checkpoint_dir` after the last epoch, and `FlaxConvNet` and `MlxConvNet` read it back
   through `checkpoint_path`. The class names are written beside it. `sonair[jax]` installs `safetensors`.

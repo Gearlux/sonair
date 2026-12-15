@@ -19,11 +19,13 @@ workspace lazy-init mandate) compatible with building at ``flow()`` time. Measur
 guessed — the unwrapped version raises on the first call.
 """
 
-from typing import Any, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 from confluid import configurable
 from flax import nnx
 from loggair import get_logger
+from matrainer.jax.checkpoint import load_weights
+from matrainer.uri import ModelRef, file_model_ref
 
 from sonair.convnet.spec import CONV_WIDTHS, INPUT_SHAPE, KERNEL_SIZE, POOL_SIZE
 
@@ -83,6 +85,8 @@ class FlaxConvNet(nnx.Module):
         dropout: Dropout before the head; ``0.0`` disables it.
         seed: PRNG seed for parameter init. JAX makes randomness explicit, so this is a real
             knob rather than a global ``set_seed`` — the same config gives the same weights.
+        checkpoint_path: The ``model.safetensors`` a training kept, loaded after the build; ``""`` = none.
+            It must hold this very network: other widths or another class count are refused.
     """
 
     def __init__(
@@ -92,6 +96,7 @@ class FlaxConvNet(nnx.Module):
         widths: Tuple[int, ...] = CONV_WIDTHS,
         dropout: float = 0.0,
         seed: int = 0,
+        checkpoint_path: str = "",
     ) -> None:
         # Partial: store only. No parameter allocation — see the module docstring.
         self.num_classes = num_classes
@@ -99,6 +104,7 @@ class FlaxConvNet(nnx.Module):
         self.widths = tuple(widths)
         self.dropout = dropout
         self.seed = seed
+        self.checkpoint_path = checkpoint_path
         self._model: Optional[Any] = None
 
     def solidify(self) -> Any:
@@ -127,7 +133,14 @@ class FlaxConvNet(nnx.Module):
             )
         )
         logger.info(f"Built the shared conv spec in flax.nnx ({self.num_classes} classes, widths={self.widths}).")
+        if self.checkpoint_path:
+            load_weights(self, self.checkpoint_path)
         return self._model
+
+    @property
+    def model_refs(self) -> List[ModelRef]:
+        """The weights this network loads — see :mod:`matrainer.uri`. Trained from scratch, it loads none."""
+        return [file_model_ref(self.checkpoint_path)] if self.checkpoint_path else []
 
     @property
     def model(self) -> Any:

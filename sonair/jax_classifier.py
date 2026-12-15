@@ -47,7 +47,7 @@ from matrainer.metric_functions import accumulate_confusion, macro_f1, zero_conf
 from matrainer.metric_names import MetricNames
 from matrainer.metric_slots import merge_metric_specs
 from matrainer.tracking.base import Tracker
-from recordstream import ClassificationOutput, LabelMap, RecordSource, batch_values, multi_hot
+from recordstream import ClassificationOutput, LabelMap, RecordSource, batch_values, class_names, multi_hot
 
 from sonair.classification_base import ClassificationBase
 
@@ -128,6 +128,8 @@ class JaxClassifier(ClassificationBase, JaxLoopRunnable):
             makes it record in another engine's spelling.
         jit: Trace the step functions with ``nnx.jit``. On by default — that IS the JAX story.
             Turn it off to read a Python traceback from inside a step.
+        checkpoint_dir: Directory for ``model.safetensors``, the weights after the last epoch; the network's
+            ``checkpoint_path`` reads them back. ``None`` writes none.
     """
 
     def __init__(
@@ -156,6 +158,7 @@ class JaxClassifier(ClassificationBase, JaxLoopRunnable):
         test_metrics: Optional[Sequence[JaxMetric]] = None,
         metric_names: Optional[Partial[MetricNames]] = None,
         jit: bool = True,
+        checkpoint_dir: Optional[str] = None,
     ) -> None:
         super().__init__(
             model=model,
@@ -179,6 +182,7 @@ class JaxClassifier(ClassificationBase, JaxLoopRunnable):
             input_key=input_key,
             target_key=target_key,
             metric_names=metric_names,
+            checkpoint_dir=checkpoint_dir,
         )
         self.val_set = val_set
         self.num_classes = int(num_classes) if num_classes is not None else None
@@ -279,11 +283,14 @@ class JaxClassifier(ClassificationBase, JaxLoopRunnable):
 
     # ---- artifacts ---------------------------------------------------------------------------- #
     def _fit_epilogue(self) -> None:
-        """Persist the run's label vocabulary beside the sidecar and onto the trackers."""
+        """Persist the run's label vocabulary beside its model and onto the trackers."""
+        self._class_names = class_names(self.train_set, self.val_set, self.test_set)
         save_class_names(self._class_names, self._artifact_dir(), self._live_trackers())
 
     def _artifact_dir(self) -> Optional[str]:
-        """Where run artifacts land — beside the sidecar when one is configured."""
+        """Where the class names land: beside the weights, where a later run looks for them — else the sidecar."""
+        if self.checkpoint_dir:
+            return str(Path(self.checkpoint_dir).expanduser())
         if self.metrics_sidecar_path:
             return str(Path(self.metrics_sidecar_path).expanduser().parent)
         return None

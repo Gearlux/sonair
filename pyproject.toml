@@ -143,6 +143,7 @@ jax = [
     "jax>=0.4",
     "flax>=0.8",            # NNX is the current Flax module API
     "optax>=0.2",           # the optimizers and losses; JAX itself ships neither
+    "safetensors>=0.4",     # the file a JAX training keeps its model in
 ]
 huggingface = [
     "transformers>=4.40",

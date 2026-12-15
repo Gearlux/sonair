@@ -37,7 +37,7 @@ from matrainer.metric_names import MetricNames
 from matrainer.metric_slots import merge_metric_specs
 from matrainer.mlx.loop import EpochCallback, MlxLoopRunnable, MlxLoss, MlxMetric, MlxOptimizer
 from matrainer.tracking.base import Tracker
-from recordstream import ClassificationOutput, LabelMap, RecordSource, batch_values, multi_hot
+from recordstream import ClassificationOutput, LabelMap, RecordSource, batch_values, class_names, multi_hot
 
 from sonair.classification_base import ClassificationBase
 
@@ -96,6 +96,8 @@ class MlxClassifier(ClassificationBase, MlxLoopRunnable):
             ``metrics``.
         metric_names: How recorded metrics are named — this loop already writes the canonical
             ``<split>/<name>``, so the default translates nothing.
+        checkpoint_dir: Directory for ``model.safetensors``, the weights after the last epoch; the network's
+            ``checkpoint_path`` reads them back. ``None`` writes none.
     """
 
     def __init__(
@@ -123,6 +125,7 @@ class MlxClassifier(ClassificationBase, MlxLoopRunnable):
         val_metrics: Optional[Sequence[MlxMetric]] = None,
         test_metrics: Optional[Sequence[MlxMetric]] = None,
         metric_names: Optional[Partial[MetricNames]] = None,
+        checkpoint_dir: Optional[str] = None,
     ) -> None:
         super().__init__(
             model=model,
@@ -145,6 +148,7 @@ class MlxClassifier(ClassificationBase, MlxLoopRunnable):
             input_key=input_key,
             target_key=target_key,
             metric_names=metric_names,
+            checkpoint_dir=checkpoint_dir,
         )
         self.val_set = val_set
         self.num_classes = int(num_classes) if num_classes is not None else None
@@ -241,10 +245,14 @@ class MlxClassifier(ClassificationBase, MlxLoopRunnable):
 
     # ---- artifacts ---------------------------------------------------------------------------- #
     def _fit_epilogue(self) -> None:
-        """Persist the run's label vocabulary beside the sidecar and onto the trackers."""
+        """Persist the run's label vocabulary beside its model and onto the trackers."""
+        self._class_names = class_names(self.train_set, self.val_set, self.test_set)
         save_class_names(self._class_names, self._artifact_dir(), self._live_trackers())
 
     def _artifact_dir(self) -> Optional[str]:
+        """Where the class names land: beside the weights, where a later run looks for them — else the sidecar."""
+        if self.checkpoint_dir:
+            return str(Path(self.checkpoint_dir).expanduser())
         if self.metrics_sidecar_path:
             return str(Path(self.metrics_sidecar_path).expanduser().parent)
         return None

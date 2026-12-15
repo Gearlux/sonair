@@ -26,12 +26,14 @@ Three MLX facts shape the code:
   forever applying gradients to nothing.
 """
 
-from typing import Any, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 import mlx.core as mx
 import mlx.nn as nn
 from confluid import configurable
 from loggair import get_logger
+from matrainer.mlx.checkpoint import load_weights
+from matrainer.uri import ModelRef, file_model_ref
 
 from sonair.convnet.spec import CONV_WIDTHS, INPUT_SHAPE, KERNEL_SIZE, POOL_SIZE
 
@@ -99,6 +101,8 @@ class MlxConvNet(nn.Module):
             implementations — see :mod:`sonair.convnet.spec`.
         dropout: Dropout before the head; ``0.0`` disables it.
         seed: Seed for parameter init, so a config reproduces its weights.
+        checkpoint_path: The ``model.safetensors`` a training kept, loaded after the build; ``""`` = none.
+            It must hold this very network: other widths or another class count are refused.
     """
 
     def __init__(
@@ -108,6 +112,7 @@ class MlxConvNet(nn.Module):
         widths: Tuple[int, ...] = CONV_WIDTHS,
         dropout: float = 0.0,
         seed: int = 0,
+        checkpoint_path: str = "",
     ) -> None:
         # `nn.Module.__init__` first — it initialises the dict every attribute lands in.
         super().__init__()
@@ -119,6 +124,7 @@ class MlxConvNet(nn.Module):
         self.widths = tuple(widths)
         self.dropout = dropout
         self.seed = seed
+        self.checkpoint_path = checkpoint_path
         # PUBLIC `net`, not `_model` — see the module docstring: an underscore-prefixed
         # attribute is filtered out of `parameters()`, which would hide the whole network.
         self.net: Optional[nn.Module] = None
@@ -143,7 +149,14 @@ class MlxConvNet(nn.Module):
             f"Built the shared conv spec in mlx.nn ({self.num_classes} classes, "
             f"widths={self.widths}, device={mx.default_device()})."
         )
+        if self.checkpoint_path:
+            load_weights(self, self.checkpoint_path)
         return self.net
+
+    @property
+    def model_refs(self) -> List[ModelRef]:
+        """The weights this network loads — see :mod:`matrainer.uri`. Trained from scratch, it loads none."""
+        return [file_model_ref(self.checkpoint_path)] if self.checkpoint_path else []
 
     @property
     def model(self) -> Any:

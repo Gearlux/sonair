@@ -528,3 +528,36 @@ def test_a_confusion_metric_is_dropped_on_a_multilabel_run() -> None:
 
     assert "val/accuracy_multi" in clf.computed_metrics
     assert "val/f1_macro" not in clf.computed_metrics
+
+
+@requires_mlx
+def test_a_kept_model_scores_as_it_did_after_its_training(tmp_path: Path) -> None:
+    """Read back by a run of its own, through the network's ``checkpoint_path``: the same scores, to the digit."""
+    from confluid import PartialClass
+    from recordstream import Stream
+
+    from sonair.convnet.mlx_convnet import MlxConvNet
+
+    val = _records(8)
+    trained = _classifier(
+        train_set=Stream(source=_records(12)), val_set=Stream(source=val), checkpoint_dir=str(tmp_path)
+    )
+    trained.run()
+
+    kept = PartialClass(
+        MlxConvNet, input_shape=INPUT, num_classes=3, checkpoint_path=str(tmp_path / "model.safetensors")
+    )
+    again = _classifier(model=kept, val_set=Stream(source=val), task="evaluate")
+    again.run()
+    assert again.computed_metrics == {k: pytest.approx(v) for k, v in trained.computed_metrics.items() if "val/" in k}
+
+
+@requires_mlx
+def test_the_class_names_are_kept_beside_the_model(tmp_path: Path) -> None:
+    from matrainer.artifacts import load_class_names
+    from recordstream import Stream
+
+    clf = _classifier(train_set=Stream(source=_records(12, labels="names")), checkpoint_dir=str(tmp_path))
+    clf.run()
+    kept = load_class_names(tmp_path / "model.safetensors")
+    assert kept is not None and kept.class_names == clf.label_map.class_names

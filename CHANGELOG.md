@@ -14,6 +14,9 @@ All notable changes to this project are documented here. The format follows
   whole-folder write are matrainer's, which owns the format; the folder written is unchanged.
 
 ### Added
+- **A JAX or MLX training keeps its model** — `JaxClassifier` and `MlxClassifier` write
+  `model.safetensors` into their `checkpoint_dir` after the last epoch, and `FlaxConvNet` and `MlxConvNet` read it back
+  through `checkpoint_path`. The class names are written beside it. `sonair[jax]` installs `safetensors`.
 - **`ImageFolderSink` says what reads its folder back:** `ImageFolderSink.read_by` is
   `sonair.image_folder.ImageFolderSource` (recordstream's `DatasetStorage.read_by`).
 - **A timm classifier as a model package with stages** — `sonair/graphs/timm_classifier.model.yaml` runs the

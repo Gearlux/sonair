@@ -425,3 +425,30 @@ def test_the_unknown_metric_error_names_the_confusion_ones_too() -> None:
     """`f1_macro` never reaches `_as_metric`, but omitting it would read as "unsupported"."""
     with pytest.raises(ValueError, match="f1_macro"):
         _as_metric("no_such_metric")
+
+
+def test_a_kept_model_scores_as_it_did_after_its_training(tmp_path: Path) -> None:
+    """Read back by a run of its own, through the network's ``checkpoint_path``: the same scores, to the digit."""
+    from confluid import PartialClass
+
+    val = _records(8)
+    trained = _classifier(
+        train_set=Stream(source=_records(12)), val_set=Stream(source=val), checkpoint_dir=str(tmp_path)
+    )
+    trained.run()
+
+    kept = PartialClass(
+        FlaxConvNet, input_shape=INPUT, num_classes=3, checkpoint_path=str(tmp_path / "model.safetensors")
+    )
+    again = _classifier(model=kept, val_set=Stream(source=val), task="evaluate")
+    again.run()
+    assert again.computed_metrics == {k: pytest.approx(v) for k, v in trained.computed_metrics.items() if "val/" in k}
+
+
+def test_the_class_names_are_kept_beside_the_model(tmp_path: Path) -> None:
+    from matrainer.artifacts import load_class_names
+
+    clf = _classifier(train_set=Stream(source=_records(12, labels="names")), checkpoint_dir=str(tmp_path))
+    clf.run()
+    kept = load_class_names(tmp_path / "model.safetensors")
+    assert kept is not None and clf.label_map is not None and kept.class_names == clf.label_map.class_names

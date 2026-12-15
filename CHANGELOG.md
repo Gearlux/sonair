@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- **A Keras or TensorFlow training keeps its class names beside its model.** `KerasClassifier` writes `class_names.json`
+  in the folder its `ModelCheckpoint` callback writes to, `TensorFlowClassifier` beside its `export_dir`; before, only
+  where a `metrics_sidecar_path` was set, so a later `evaluate` or `predict` on named labels found none.
 - **`ImageFolderSource` reads a `val` folder.** `split: val`, as `ImageFolderSink` writes it, was refused as an unknown split.
 
 ### Changed

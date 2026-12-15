@@ -534,6 +534,26 @@ def test_export_writes_a_savedmodel(keras_module: Any, tmp_path: Path) -> None:
 
 
 @requires_tensorflow
+def test_the_class_names_are_kept_beside_the_savedmodel(keras_module: Any, tmp_path: Path) -> None:
+    from matrainer.artifacts import load_class_names
+    from recordstream import Stream
+
+    from sonair.tensorflow_classifier import TensorFlowClassifier
+
+    clf = TensorFlowClassifier(
+        model=_Shim(_dense_model(keras_module), 3),
+        train_set=Stream(source=_records(8), class_names=["bird", "cat", "dog"]),
+        num_classes=3,
+        max_epochs=1,
+        batch_size=4,
+        export_dir=str(tmp_path / "model"),
+    )
+    clf.run()
+    kept = load_class_names(tmp_path / "model")
+    assert kept is not None and kept.class_names == ["bird", "cat", "dog"]
+
+
+@requires_tensorflow
 def test_no_export_dir_writes_nothing(keras_module: Any, tmp_path: Path) -> None:
     from recordstream import Stream
 

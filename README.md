@@ -667,7 +667,8 @@ than an integer id, `initialize()` auto-encodes it:
   `train`/`val`/`test` sets are wrapped so their targets become ids, and the map's class names are
   persisted to `class_names.json` next to the checkpoint — which a `task: evaluate` / `test` /
   `predict` run reloads (via `recordstream.LabelMap.load`) so eval/predict share the identical
-  name↔id ordering.
+  name↔id ordering. Targets that are ids already are named by the dataset they come from (a folder per class, say),
+  and those names are persisted the same way.
 - **Balanced loss** — with `balance_classes: true` (the default), `initialize()` derives
   inverse-frequency class weights from the targets it walked and injects them into the loss (when
   the loss takes a `weight` tensor, e.g. `CrossEntropyLoss`). The weights are exposed on

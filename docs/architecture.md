@@ -593,6 +593,9 @@ in the machinery base: `KerasRunnable` (compile / fit) and `TensorFlowRunnable` 
   (`::test_the_shared_classification_half_agrees_with_the_keras_backend`): both classes are driven over the
   same string-labelled records and must agree on `num_classes`, `multilabel`, the class names, the batch shape and
   the target dtype.
+- The class names are written beside the saved model — the folder a `ModelCheckpoint` callback writes to, the parent
+  of the TensorFlow loop's `export_dir` — where `matrainer.artifacts.load_class_names` looks for them; a run saving no
+  model writes them beside its `metrics_sidecar_path`.
 - Importing `sonair.tensorflow_classifier` does not register `KerasClassifier` as a side effect; each module is
   its own entry point (§2).
 

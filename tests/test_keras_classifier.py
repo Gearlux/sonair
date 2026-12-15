@@ -7,6 +7,8 @@ stream, the same label map, the same class-name vocabulary, the same predictions
 than re-testing Keras itself.
 """
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 from confluid import PartialClass
@@ -126,6 +128,21 @@ def test_fit_derives_num_classes_and_fits_the_label_map() -> None:
     assert clf.num_classes == 3
     assert clf.label_map is not None
     assert clf.class_names == ["bird", "cat", "dog"]
+
+
+def test_the_class_names_are_kept_beside_the_model_a_checkpoint_callback_writes(tmp_path: Path) -> None:
+    from matrainer.artifacts import load_class_names
+
+    weights = tmp_path / "checkpoints" / "best.weights.h5"
+    for callback in (
+        PartialClass(keras.callbacks.ModelCheckpoint, filepath=str(weights), save_weights_only=True, monitor="loss"),
+        keras.callbacks.ModelCheckpoint(str(weights), save_weights_only=True, monitor="loss"),
+    ):
+        clf = _classifier(train_set=Stream(source=_records()), callbacks=[callback])
+        clf.run()
+        kept = load_class_names(weights)
+        assert weights.is_file() and kept is not None and kept.class_names == ["bird", "cat", "dog"]
+        (weights.parent / "class_names.json").unlink()
 
 
 def test_the_model_is_built_at_the_derived_width() -> None:

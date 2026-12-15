@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any, List, Optional, cast
 
 import numpy as np
-from confluid import Partial
+from confluid import Partial, flow
 from loggair import get_logger
 from matrainer.artifacts import save_class_names
 from matrainer.keras.runnable import KerasLoss, KerasMetric
@@ -118,8 +118,14 @@ class ClassificationKerasHooks(ClassificationBase):
         save_class_names(self._class_names, self._artifact_dir(), self._live_trackers())
 
     def _artifact_dir(self) -> Optional[str]:
-        """Where run artifacts land. This family has no checkpoint-callback convention to read,
-        so it follows the sidecar's directory when one is configured."""
+        """Where the class names land: beside the saved model, where a later run looks for them
+        (:func:`matrainer.artifacts.load_class_names`) — the file a ``ModelCheckpoint`` writes, or the
+        TensorFlow loop's SavedModel folder — else beside the sidecar; ``None`` when the run saves neither."""
+        callbacks = [flow(callback) for callback in getattr(self, "callbacks", None) or []]
+        kept = [one.filepath for one in callbacks if isinstance(one, keras.callbacks.ModelCheckpoint)]
+        saved = kept[0] if kept else getattr(self, "export_dir", None)
+        if saved:
+            return str(Path(saved).expanduser().parent)
         if self.metrics_sidecar_path:
             return str(Path(self.metrics_sidecar_path).expanduser().parent)
         return None

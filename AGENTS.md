@@ -245,8 +245,9 @@ Each is a record of `docs/architecture.md`, by number.
   `uv pip install -e ./sonair --no-deps` from the workspace root.
 - **A suite skips without its extra** (fastai, huggingface, jax, mlx, tensorflow): install the extra before trusting
   a change there.
-- **TF-engine tests skip unless Keras runs on TensorFlow (§6):** run them with
-  `KERAS_BACKEND=tensorflow pytest tests/test_tensorflow_*.py tests/test_convnet_spec.py`. CI does NOT run them.
+- **TF-engine tests skip unless Keras runs on TensorFlow (§6):** `tests/test_on_the_tensorflow_engine.py` runs them in
+  a process of their own, so a full run and CI cover them; a new `test_tensorflow_*.py` joins by its name.
+  By hand: `KERAS_BACKEND=tensorflow pytest tests/test_tensorflow_*.py tests/test_convnet_spec.py`.
   Never add a module-level `importorskip` to those files.
 - **Leave the TF-first import in `tests/conftest.py`:** never delete it or make it unconditional, and keep
   `multi_label=True` in `test_auc_is_the_metric_that_carries_from_logits`. The conftest docstring says why.

@@ -35,7 +35,7 @@ from loggair import get_logger
 from matrainer.mlx.checkpoint import load_weights
 from matrainer.uri import ModelRef, file_model_ref
 
-from sonair.convnet.spec import CONV_WIDTHS, INPUT_SHAPE, KERNEL_SIZE, POOL_SIZE
+from sonair.convnet.spec import BATCH_NORM_UPDATE, CONV_WIDTHS, INPUT_SHAPE, KERNEL_SIZE, POOL_SIZE
 
 logger = get_logger(__name__)
 
@@ -57,7 +57,7 @@ class _ConvNet(nn.Module):
         convs, norms = [], []
         for width in widths:
             convs.append(nn.Conv2d(channels, width, kernel_size=KERNEL_SIZE, padding=KERNEL_SIZE // 2))
-            norms.append(nn.BatchNorm(width))
+            norms.append(nn.BatchNorm(width, momentum=BATCH_NORM_UPDATE))
             channels = width
         self.convs = convs
         self.norms = norms

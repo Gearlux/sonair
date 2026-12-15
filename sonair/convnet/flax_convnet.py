@@ -27,7 +27,7 @@ from loggair import get_logger
 from matrainer.jax.checkpoint import load_weights
 from matrainer.uri import ModelRef, file_model_ref
 
-from sonair.convnet.spec import CONV_WIDTHS, INPUT_SHAPE, KERNEL_SIZE, POOL_SIZE
+from sonair.convnet.spec import BATCH_NORM_UPDATE, CONV_WIDTHS, INPUT_SHAPE, KERNEL_SIZE, POOL_SIZE
 
 logger = get_logger(__name__)
 
@@ -51,7 +51,7 @@ class _ConvNet(nnx.Module):
         self.norms: Any = nnx.List([])
         for width in widths:
             self.convs.append(nnx.Conv(channels, width, kernel_size=(KERNEL_SIZE, KERNEL_SIZE), rngs=rngs))
-            self.norms.append(nnx.BatchNorm(width, rngs=rngs))
+            self.norms.append(nnx.BatchNorm(width, momentum=1.0 - BATCH_NORM_UPDATE, rngs=rngs))
             channels = width
         self.drop = nnx.Dropout(rate=dropout, rngs=rngs)
         self.head = nnx.Linear(channels, num_classes, rngs=rngs)

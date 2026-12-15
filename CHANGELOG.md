@@ -10,6 +10,11 @@ All notable changes to this project are documented here. The format follows
 - **`ImageFolderSource` reads a `val` folder.** `split: val`, as `ImageFolderSink` writes it, was refused as an unknown split.
 
 ### Changed
+- **The shared conv net learns at one pace in every framework:** `KerasConvNet`, `FlaxConvNet` and `TensorFlowConvNet`
+  update batch norm's running averages by a tenth per step, as `TorchConvNet` and `MlxConvNet` do, instead of a
+  hundredth (`spec.BATCH_NORM_UPDATE`). A short training scores better: 40 epochs on 16 pictures end at a validation
+  loss of 0.06 instead of 0.58 (JAX), 0.03 instead of 0.75 (Keras) and 0.04 instead of 0.65 (TensorFlow). A model
+  trained before loads and answers as it did.
 - **`ClassificationEvaluation` is a `matrainer.evaluation.Evaluation`:** the folder, its summary's common part, `records.csv` and the
   whole-folder write are matrainer's, which owns the format; the folder written is unchanged.
 

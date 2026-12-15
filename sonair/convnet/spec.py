@@ -45,11 +45,17 @@ Implementations, one per sibling module: :class:`sonair.convnet.torch_convnet.To
 
 from typing import Tuple
 
-__all__ = ["CONV_WIDTHS", "KERNEL_SIZE", "POOL_SIZE", "INPUT_SHAPE", "trainable_parameter_count"]
+__all__ = ["BATCH_NORM_UPDATE", "CONV_WIDTHS", "KERNEL_SIZE", "POOL_SIZE", "INPUT_SHAPE", "trainable_parameter_count"]
 
 #: Channels per conv block. Three blocks, doubling — small enough to train in seconds on CPU,
 #: deep enough that BatchNorm and pooling actually matter to the comparison.
 CONV_WIDTHS: Tuple[int, ...] = (32, 64, 128)
+
+#: The share of a batch that goes into batch norm's running averages at each training step; a trained network is scored
+#: and used with those. A tenth is torch's and MLX's default, written out because every engine has its own: Keras and
+#: flax take a hundredth, which leaves a short training's averages near their start. They name the share KEPT
+#: (``1 - this``).
+BATCH_NORM_UPDATE: float = 0.1
 
 #: Square conv kernel, ``padding="same"`` so only the pooling changes the spatial size.
 KERNEL_SIZE: int = 3

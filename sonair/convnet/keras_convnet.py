@@ -22,7 +22,7 @@ from confluid import configurable
 from loggair import get_logger
 
 from sonair._keras import keras, keras_backend
-from sonair.convnet.spec import CONV_WIDTHS, INPUT_SHAPE, KERNEL_SIZE, POOL_SIZE
+from sonair.convnet.spec import BATCH_NORM_UPDATE, CONV_WIDTHS, INPUT_SHAPE, KERNEL_SIZE, POOL_SIZE
 
 logger = get_logger(__name__)
 
@@ -82,7 +82,7 @@ class KerasConvNet(keras.Model):
         x = inputs
         for width in self.widths:
             x = keras.layers.Conv2D(width, KERNEL_SIZE, padding="same")(x)
-            x = keras.layers.BatchNormalization()(x)
+            x = keras.layers.BatchNormalization(momentum=1.0 - BATCH_NORM_UPDATE)(x)
             x = keras.layers.ReLU()(x)
             x = keras.layers.MaxPooling2D(POOL_SIZE)(x)
         x = keras.layers.GlobalAveragePooling2D()(x)

@@ -305,6 +305,9 @@ network. So:
 - **The filename names the class**: `<framework>_convnet.py` → `*ConvNet`. Naming the modules for the framework
   alone (`keras.py`, `flax.py`) was tried and rejected: every other module here is named for the class it exports,
   so the package became the one place where `ls` and `grep KerasConvNet` disagreed. `spec.py` exports no class.
+- **Batch norm averages at one pace** (`spec.BATCH_NORM_UPDATE`, passed by all five): the engines' own defaults differ
+  tenfold, which the parameter count does not see, and the slow one scores a short training on averages still near
+  their start (`tests/test_convnet_spec.py::test_batch_norm_averages_at_the_specs_pace_in_every_implementation`).
 - **The classes are `*ConvNet`, not `*Model`**: "Model" would say they wrap somebody's weights.
 - **Each conv net IS its framework's module type** (§7, §8): `TorchConvNet` a `torch.nn.Module`, `KerasConvNet` a
   `keras.Model`, `TensorFlowConvNet` a `tf.Module`, `FlaxConvNet` an `nnx.Module`, `MlxConvNet` an `mlx.nn.Module`.

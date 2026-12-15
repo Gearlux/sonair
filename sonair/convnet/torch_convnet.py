@@ -31,7 +31,7 @@ from confluid import configurable
 from loggair import get_logger
 from torch import Tensor, nn
 
-from sonair.convnet.spec import CONV_WIDTHS, INPUT_SHAPE, KERNEL_SIZE, POOL_SIZE
+from sonair.convnet.spec import BATCH_NORM_UPDATE, CONV_WIDTHS, INPUT_SHAPE, KERNEL_SIZE, POOL_SIZE
 
 logger = get_logger(__name__)
 
@@ -50,7 +50,7 @@ def _build(num_classes: int, in_channels: int, widths: Tuple[int, ...], dropout:
     for width in widths:
         layers += [
             nn.Conv2d(channels, width, KERNEL_SIZE, padding="same"),
-            nn.BatchNorm2d(width),
+            nn.BatchNorm2d(width, momentum=BATCH_NORM_UPDATE),
             nn.ReLU(),
             nn.MaxPool2d(POOL_SIZE),
         ]

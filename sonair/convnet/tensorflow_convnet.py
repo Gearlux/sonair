@@ -26,7 +26,7 @@ from loggair import get_logger
 # `sonair._tensorflow` pins KERAS_BACKEND=tensorflow BEFORE importing keras; importing `tf`
 # through it keeps that ordering in one place. See `sonair/tensorflow_classifier.py`.
 from sonair._tensorflow import tf
-from sonair.convnet.spec import CONV_WIDTHS, INPUT_SHAPE, KERNEL_SIZE, POOL_SIZE
+from sonair.convnet.spec import BATCH_NORM_UPDATE, CONV_WIDTHS, INPUT_SHAPE, KERNEL_SIZE, POOL_SIZE
 
 logger = get_logger(__name__)
 
@@ -77,7 +77,7 @@ class _ConvBlock(tf.Module):
     implementations, since the frameworks disagree about whether to count them.
     """
 
-    def __init__(self, in_channels: int, width: int, seed: int, momentum: float = 0.99) -> None:
+    def __init__(self, in_channels: int, width: int, seed: int) -> None:
         super().__init__(name=f"block_{in_channels}_{width}")
         kernel = _glorot_uniform((KERNEL_SIZE, KERNEL_SIZE, in_channels, width), seed=seed)
         self.kernel = tf.Variable(kernel, name="kernel")
@@ -86,7 +86,7 @@ class _ConvBlock(tf.Module):
         self.beta = tf.Variable(tf.zeros((width,)), name="beta")
         self.moving_mean = tf.Variable(tf.zeros((width,)), trainable=False, name="moving_mean")
         self.moving_var = tf.Variable(tf.ones((width,)), trainable=False, name="moving_var")
-        self.momentum = momentum
+        self.momentum = 1.0 - BATCH_NORM_UPDATE
 
     def __call__(self, x: Any, training: bool = False) -> Any:
         x = tf.nn.conv2d(x, self.kernel, strides=1, padding="SAME") + self.bias

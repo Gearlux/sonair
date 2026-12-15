@@ -16,9 +16,9 @@ flow:
   copy:
     op: !class:recordstream.ops.structure.CopyField {src: image, dst: model_input}
   rgb:                                       # the picture as RGB uint8, not yet resized
-    op: !class:recordstream.ops.image.ConvertToImage {field: model_input, output: model_input, width: null, height: null}
+    op: !class:recordstream.ops.image.ConvertToImage {keys: {array: model_input, image: model_input}, width: null, height: null}
   resize:                                    # 224x224, the mapping written into the record's frames
-    op: !class:recordstream.ops.target.ResizeDetection {width: 224, height: 224, input_key: model_input, frame: model}
+    op: !class:recordstream.ops.target.ResizeDetection {keys: {image: model_input}, width: 224, height: 224, frame: model}
   normalize:
     op: !class:recordstream.ops.image.Normalize
       mean: [0.485, 0.456, 0.406]
